@@ -29,6 +29,9 @@ function render(list) {
     const r = (1.5 + (i * 37 % 17) / 10).toFixed(1), len = 34 + (i * 53 % 7) * 9, dur = (3.6 + (i * 29 % 11) / 5).toFixed(1), dl = (-(i * 41 % 13) / 3).toFixed(1)
     return '<figure class="hc" style="--r:' + r + 'deg;--len:' + len + 'px;--t:' + dur + 's;--d:' + dl + 's"><div class="card"><div class="stars" role="img" aria-label="' + n + ' dari 5 bintang">' + '★'.repeat(n) + '<i>' + '★'.repeat(5 - n) + '</i></div><blockquote>“' + esc(t.isi) + '”</blockquote><figcaption><span class="ini">' + esc(name[0] || '?').toUpperCase() + '</span><span><b>' + esc(name) + '</b><small>' + esc(t.grup || 'Pengguna ' + BN) + '</small></span></figcaption></div></figure>'
   }).join('')
+  /* ayunan hanya jalan untuk kartu yang terlihat (hemat baterai & scroll tetap mulus di HP) */
+  if ('IntersectionObserver' in window) { const io = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('run', e.isIntersecting)), { rootMargin: '60px' }); rail.querySelectorAll('.hc').forEach(c => io.observe(c)) }
+  else rail.querySelectorAll('.hc').forEach(c => c.classList.add('run'))
 }
 call('testiList').then(j => render(j.rows || [])).catch(() => { $('rail').innerHTML = '<p class="tnone">Testimoni belum bisa dimuat.</p>' })
 

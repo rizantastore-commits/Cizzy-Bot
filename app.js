@@ -99,23 +99,24 @@ document.querySelector('footer .wrap').insertAdjacentHTML('beforeend', '<p>Owner
 /* animasi scroll: elemen masuk dan keluar (arah keluar ikut arah scroll) */
 const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches
 function count(el) { const to = +el.dataset.n, t0 = performance.now(); const f = t => { const p = Math.min(1, (t - t0) / 1100); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))); p < 1 && requestAnimationFrame(f) }; reduce ? el.textContent = to : requestAnimationFrame(f) }
+/* muncul sekali saja (tidak membalik saat scroll balik) supaya scroll di HP tetap ringan */
 const rio = new IntersectionObserver(es => es.forEach(e => {
-  const el = e.target
-  if (e.isIntersecting) { el.classList.add('in'); el.removeAttribute('data-dir'); const n = el.querySelector('[data-n]'); n && count(n) }
-  else { el.dataset.dir = e.boundingClientRect.top < 0 ? 'up' : 'down'; el.classList.remove('in') }
+  if (!e.isIntersecting) return
+  const el = e.target; el.classList.add('in'); rio.unobserve(el); const n = el.querySelector('[data-n]'); n && count(n)
 }), { threshold: .12, rootMargin: '0px 0px -6% 0px' })
 document.querySelectorAll('[data-r]').forEach(e => rio.observe(e))
 
 /* progress bar, header, parallax */
-const prog = $('prog'), hd = $('top-h'), stage = $('stage'), chips = [...document.querySelectorAll('.chip')]; let tick = false
+const prog = $('prog'), hd = $('top-h'), stage = $('stage'), chips = [...document.querySelectorAll('.chip')]; let tick = false, cleared = false
+const fine = matchMedia('(min-width:901px) and (hover:hover)').matches   // parallax hanya di desktop
 function onScroll() {
   tick = false; const y = scrollY, max = document.documentElement.scrollHeight - innerHeight
   prog.style.transform = 'scaleX(' + (max > 0 ? y / max : 0) + ')'; hd.classList.toggle('solid', y > 40)
-  if (reduce || y > 1000) return
+  if (reduce || !fine || y > 1000) return
   stage.style.transform = 'translateY(' + (-y * .05).toFixed(1) + 'px)'
   chips.forEach(c => c.style.transform = 'translateY(' + (-y * c.dataset.p).toFixed(1) + 'px)')
 }
-addEventListener('scroll', () => { if (scrollY < 500) document.querySelectorAll('#dock a[aria-current]').forEach(x => x.removeAttribute('aria-current')); if (!tick) { tick = true; requestAnimationFrame(onScroll) } }, { passive: true }); onScroll()
+addEventListener('scroll', () => { if (scrollY < 500) { if (!cleared) { cleared = true; document.querySelectorAll('#dock a[aria-current]').forEach(x => x.removeAttribute('aria-current')) } } else cleared = false; if (!tick) { tick = true; requestAnimationFrame(onScroll) } }, { passive: true }); onScroll()
 
 /* dock HP: tandai bagian yang sedang dibuka */
 const dockLinks = [...document.querySelectorAll('#dock a[href^="#"]')]

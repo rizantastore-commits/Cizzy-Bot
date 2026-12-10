@@ -152,7 +152,7 @@ footer{padding-bottom:calc(2.4rem + 90px)}
 .hang{overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:var(--ink2) transparent;margin-top:1rem}
 .rail{position:relative;display:flex;gap:1.8rem;width:max-content;min-width:100%;padding:36px max(1.25rem,calc((100vw - 1160px)/2)) 3.2rem}
 .rail::before{content:"";position:absolute;left:0;right:0;top:32px;height:8px;border-radius:4px;background:linear-gradient(#d9b377,#8a6532);box-shadow:0 8px 14px rgba(0,0,0,.45)}
-.hc{position:relative;flex:none;width:min(280px,78vw);margin:0;padding-top:var(--len);scroll-snap-align:center;transform-origin:50% 0;animation:sway var(--t) ease-in-out var(--d) infinite alternate;will-change:transform}
+.hc{position:relative;flex:none;width:min(280px,78vw);margin:0;padding-top:var(--len);scroll-snap-align:center;transform-origin:50% 0;animation:sway var(--t) ease-in-out var(--d) infinite alternate;animation-play-state:paused}.hc.run{animation-play-state:running}
 .hc:hover{animation-play-state:paused}
 .hc::before{content:"";position:absolute;left:50%;top:0;width:2px;height:var(--len);margin-left:-1px;background:rgba(255,255,255,.6)}
 .hc::after{content:"";position:absolute;left:50%;top:-6px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--kunyit);box-shadow:0 2px 4px rgba(0,0,0,.5),inset 0 -2px 0 rgba(0,0,0,.2)}
@@ -181,3 +181,25 @@ footer{padding-bottom:calc(2.4rem + 90px)}
 .hp{position:absolute!important;left:-9999px;width:1px!important;height:1px!important;opacity:0}
 .terr{background:#fde8e6;color:#b3261e;border-radius:10px;padding:.6rem .8rem;font-size:.9rem;font-weight:600}
 .tact{display:flex;gap:.6rem;justify-content:flex-end;flex-wrap:wrap}
+
+/* ===== performa & kenyamanan scroll di HP ===== */
+body{-webkit-tap-highlight-color:transparent;overflow-x:clip}
+[data-r]{transform:translateY(22px);transition:opacity .5s var(--ez),transform .5s var(--ez);transition-delay:var(--d,0s)}
+[data-r][data-dir=up]{transform:translateY(22px)}
+.hang{overscroll-behavior-x:contain}
+.swipe{display:none;text-align:center;color:#a9c4c0;font-size:.82rem;margin:-1.6rem 0 0;padding-bottom:1rem}
+@keyframes sway-m{from{transform:rotate(calc(var(--r) * -.6))}to{transform:rotate(calc(var(--r) * .6))}}
+@media(max-width:900px){
+  .top.solid,.dock{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .top.solid{background:rgba(14,47,51,.98)}.dock{background:rgba(14,47,51,.98)}
+  .stage{will-change:auto}
+  .cmds{max-height:none;overflow:visible}
+  .cmd{content-visibility:auto;contain-intrinsic-size:auto 66px}
+  #perintah,#harga,#update{content-visibility:auto;contain-intrinsic-size:auto 760px}
+  .st{min-height:50svh}.st:last-child{min-height:34svh}
+  .fit,.themes{scroll-snap-type:x proximity}
+  .agrid .msg{animation:none}
+  .hc{animation-name:sway-m;width:min(260px,76vw)}
+  .card{box-shadow:0 10px 18px -10px rgba(0,0,0,.6)}
+  .swipe{display:block}
+}
