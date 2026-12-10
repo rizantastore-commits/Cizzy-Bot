@@ -1,0 +1,390 @@
+/* Admin data sewa pelanggan.
+   Backend = Google Apps Script + Google Sheets (Code.gs). Password dicek di server, bukan di file ini.
+   Kalau API_URL di admin-config.js kosong, jalan di MODE DEMO (localStorage). */
+(() => {
+const $ = id => document.getElementById(id)
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+const digits = s => String(s ?? '').replace(/\D/g, '')
+const rp = n => 'Rp ' + Math.round(+n || 0).toLocaleString('id-ID')
+const API = String((window.ADMIN_CONFIG || {}).API_URL || '').trim(), DEMO = !API
+const HAS_BOT = typeof BOT !== 'undefined'
+const BOTNAME = HAS_BOT ? BOT.nama : 'Cizzy Bot'
+const PAKET = HAS_BOT ? BOT.harga.map(h => ({ hari: parseInt(digits(h[0])) || 0, harga: parseInt(digits(h[1])) || 0, label: h[0] + ' · ' + h[1] })) : []
+const METODE = ['Dana', 'OVO', 'GoPay', 'ShopeePay', 'QRIS', 'Transfer bank', 'Tunai', 'Lainnya']
+const DEF = {
+  warn: 3,
+  soon: 'Halo kak {nama}, sewa {bot} untuk grup {grup} akan berakhir pada {berakhir} ({sisa}). Mau diperpanjang kak? 🙏',
+  expired: 'Halo kak {nama}, sewa {bot} untuk grup {grup} sudah berakhir sejak {berakhir}. Mau diperpanjang kak?'
+}
+let SET = { ...DEF }
+const store = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} }, del: k => { try { localStorage.removeItem(k) } catch (e) {} } }
+
+/* ---------- tanggal (format yyyy-mm-dd, zona waktu lokal) ---------- */
+const pad = n => String(n).padStart(2, '0')
+const iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+const parse = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d) }
+const today = () => iso(new Date())
+const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d) }
+const diff = (a, b) => Math.round((parse(a) - parse(b)) / 864e5)
+const validDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(parse(s))
+const tgl = s => validDate(s) ? parse(s).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'
+const normNomor = s => { let n = digits(s); if (n.startsWith('0')) n = '62' + n.slice(1); else if (n.startsWith('8')) n = '62' + n; return n }
+
+function stat(r) {
+  const left = diff(r.berakhir, today())
+  if (left < 0) return { k: 'expired', t: 'Expired', d: Math.abs(left) + ' hari lalu', left }
+  if (left === 0) return { k: 'segera', t: 'Habis hari ini', d: '', left }
+  if (left <= SET.warn) return { k: 'segera', t: 'Segera habis', d: 'sisa ' + left + ' hari', left }
+  return { k: 'aktif', t: 'Aktif', d: 'sisa ' + left + ' hari', left }
+}
+
+/* ---------- toast ---------- */
+function say(m) { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(() => t.classList.remove('on'), 2400) }
+
+/* ---------- API (Google Apps Script) / demo ---------- */
+let token = store.get('cz_tok') || ''
+async function api(action, data, t) {
+  if (DEMO) return demo(action, data, t)
+  let j
+  try {
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, t, token, data }) })
+    j = await r.json()
+  } catch (e) { throw new Error('Tidak bisa terhubung ke server. Cek koneksi atau URL Web App.') }
+  if (!j.ok) { if (j.code === 'auth' && action !== 'login') logout(true); throw new Error(j.error || 'Terjadi kesalahan') }
+  return j
+}
+
+/* mode demo: data di localStorage, supaya UI bisa dicoba sebelum Sheets tersambung */
+const DK = 'cz_demo_rows', dkey = t => t === 'sewa' ? DK : 'cz_demo_' + t
+function demoRows(t) {
+  try { const v = JSON.parse(localStorage.getItem(dkey(t))); if (Array.isArray(v)) return v } catch (e) {}
+  const T = today(), id = () => 'd' + Math.random().toString(36).slice(2, 8), dibuat = new Date().toISOString()
+  const mk = (nama, nomor, grup, durasi, off, nominal, metode, bayar) => { const mulai = addDays(T, off); return { id: id(), nama, nomor, grup, durasi, mulai, berakhir: addDays(mulai, durasi), nominal, metode, status_bayar: bayar, catatan: '', dibuat } }
+  const ST = [{ id: 't1', nama: 'Rina', grup: 'Rina Store Official', bintang: 5, isi: 'Order masuk langsung ditag, nota rapi, rekap omset jalan sendiri. Hemat waktu banget buat jaga toko.', status: 'Tampil', dibuat: '2026-12-01T10:00:00' }, { id: 't2', nama: 'Budi', grup: 'Budi Premium Apps', bintang: 5, isi: 'Katalog otomatis bikin pembeli nggak nanya berulang. Anti link dan anti spamnya juga ampuh.', status: 'Tampil', dibuat: '2026-12-03T10:00:00' }, { id: 't3', nama: 'Sari', grup: 'Top Up Sari', bintang: 4, isi: 'Mudah dipakai, admin responsif kalau ada kendala. Harga sewanya masuk akal.', status: 'Tampil', dibuat: '2026-12-05T10:00:00' }, { id: 't4', nama: 'Andi', grup: 'Andi Shop', bintang: 5, isi: 'Baru coba seminggu sudah kerasa bedanya, transaksi jadi lebih tertata.', status: 'Menunggu', dibuat: '2026-12-09T10:00:00' }]
+  const seed = t === 'sewa' ? [mk('Toko Rina', '6281234567890', 'Rina Store Official', 30, -10, 7000, 'Dana', 'Lunas'), mk('Budi Digital', '6285711112222', 'Budi Premium Apps', 7, -5, 3000, 'QRIS', 'Lunas'), mk('Sari Game', '6282233344455', 'Top Up Sari', 7, -12, 3000, 'GoPay', 'Belum lunas'), mk('Andi Shop', '6287788899900', 'Andi Shop Grup', 30, -2, 7000, 'Tunai', 'Lunas')]
+    : t === 'testi' ? ST : t === 'ingat' ? [{ id: id(), nama: 'Panel bot Cizzy', jenis: 'Panel/Hosting', tempo: addDays(T, 2), siklus: 30, biaya: 15000, ingatkan: 3, catatan: 'Contoh pengingat', dibuat }]
+    : [{ id: id(), tanggal: addDays(T, -3), kategori: 'Panel/Hosting', keterangan: 'Perpanjang panel', nominal: 15000, metode: 'Dana', oleh: 'Owner A', dibuat }]
+  localStorage.setItem(dkey(t), JSON.stringify(seed)); return seed
+}
+function demo(action, d, t = 'sewa') {
+  return new Promise((res, rej) => setTimeout(() => {
+    try {
+      if (action === 'login') return String(d.user).trim() === 'admin' && d.pass === 'admin123' ? res({ ok: true, token: 'demo' }) : rej(new Error('Username atau password salah. (Demo: admin / admin123)'))
+      if (action === 'list') { let set = {}; try { set = JSON.parse(localStorage.getItem('cz_demo_set')) || {} } catch (e) {}; return res({ ok: true, rows: demoRows('sewa'), keluar: demoRows('keluar'), ingat: demoRows('ingat'), testi: demoRows('testi'), settings: set }) }
+      if (action === 'saveSettings') { localStorage.setItem('cz_demo_set', JSON.stringify(d)); return res({ ok: true, settings: d }) }
+      const rows = demoRows(t), put = r => localStorage.setItem(dkey(t), JSON.stringify(r))
+      if (action === 'add') { const r = { ...d, id: 'd' + Math.random().toString(36).slice(2, 8), dibuat: new Date().toISOString() }; rows.push(r); put(rows); return res({ ok: true, row: r }) }
+      if (action === 'update') { const i = rows.findIndex(x => x.id === d.id); if (i < 0) return rej(new Error('Data tidak ditemukan')); rows[i] = { ...rows[i], ...d }; put(rows); return res({ ok: true, row: rows[i] }) }
+      if (action === 'delete') { put(rows.filter(x => x.id !== d.id)); return res({ ok: true }) }
+      rej(new Error('Aksi tidak dikenal'))
+    } catch (e) { rej(e) }
+  }, 150))
+}
+
+/* ---------- login / logout ---------- */
+const showLogin = () => { $('app').hidden = true; $('login').hidden = false }
+function logout(expired) {
+  token = ''; store.del('cz_tok'); rows = []; keluar = []; ingat = []; testi = []; showLogin()
+  if (expired) { const e = $('lerr'); e.textContent = 'Sesi habis, silakan masuk lagi.'; e.hidden = false }
+}
+$('ldemo').hidden = !DEMO
+$('eye').onclick = () => { const p = $('lp'), show = p.type === 'password'; p.type = show ? 'text' : 'password'; $('eye').textContent = show ? 'Sembunyi' : 'Lihat'; $('eye').setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password') }
+$('lf').onsubmit = async e => {
+  e.preventDefault(); const err = $('lerr'), b = $('lbtn'); err.hidden = true; b.disabled = true; b.textContent = 'Memeriksa…'
+  try { const j = await api('login', { user: $('lu').value, pass: $('lp').value }); token = j.token; store.set('cz_tok', token); store.set('cz_who', $('lw').value.trim()); $('lp').value = ''; await openApp() }
+  catch (x) { err.textContent = x.message; err.hidden = false } finally { b.disabled = false; b.textContent = 'Masuk' }
+}
+$('bout').onclick = () => logout(false)
+
+/* ---------- data & tampilan ---------- */
+let rows = [], filter = 'semua', loaded = false
+const FILTERS = [['semua', 'Semua', () => true], ['aktif', 'Aktif', r => stat(r).k === 'aktif'], ['segera', 'Segera habis', r => stat(r).k === 'segera'], ['expired', 'Expired', r => stat(r).k === 'expired'], ['belum', 'Belum lunas', r => r.status_bayar !== 'Lunas']]
+
+async function load(quiet) {
+  loaded = false; draw()
+  try { const j = await api('list'); rows = (j.rows || []).map(r => ({ ...r, durasi: +r.durasi || 0, nominal: +r.nominal || 0, nomor: digits(r.nomor) })); testi = (j.testi || []).map(nrm); keluar = (j.keluar || []).map(nrm); ingat = (j.ingat || []).map(nrm); applySet(j.settings); loaded = true; draw(); if (!quiet) say('Data dimuat: ' + rows.length + ' pelanggan') }
+  catch (x) { loaded = true; if (token) { draw(); say(x.message) } }
+}
+async function openApp() {
+  $('login').hidden = true; $('app').hidden = false
+  $('mode').textContent = (DEMO ? 'Demo' : 'Google Sheets') + (WHO() ? ' · ' + WHO() : ''); $('demoBan').hidden = !DEMO
+  await load(true)
+}
+
+function draw() {
+  drawKas(); drawKeluar(); drawIngat(); drawDue(); drawTesti(); drawTabs()
+  $('fl').innerHTML = FILTERS.map(f => '<button type="button" data-f="' + f[0] + '" aria-pressed="' + (filter === f[0]) + '">' + f[1] + '<b>' + rows.filter(f[2]).length + '</b></button>').join('')
+
+  const q = $('q').value.trim().toLowerCase(), qd = digits(q), pred = FILTERS.find(f => f[0] === filter)[2], so = $('so').value
+  const list = rows.filter(pred).filter(r => !q || (r.nama + ' ' + r.grup).toLowerCase().includes(q) || (qd && r.nomor.includes(qd)))
+  list.sort(so === 'nama' ? (a, b) => a.nama.localeCompare(b.nama, 'id') : so === 'baru' ? (a, b) => String(b.dibuat).localeCompare(String(a.dibuat)) : (a, b) => a.berakhir.localeCompare(b.berakhir))
+
+  $('rows').innerHTML = list.map(r => {
+    const s = stat(r), lunas = r.status_bayar === 'Lunas'
+    return '<tr data-id="' + esc(r.id) + '">' +
+      '<td data-l="Pelanggan"><b>' + esc(r.nama) + '</b><small>' + esc(r.grup || 'Tanpa nama grup') + '</small>' + (r.catatan ? '<small>“' + esc(r.catatan) + '”</small>' : '') + '</td>' +
+      '<td data-l="Nomor WA"><a class="num" href="https://wa.me/' + esc(r.nomor) + '" target="_blank" rel="noopener">+' + esc(r.nomor) + '</a></td>' +
+      '<td data-l="Paket">' + r.durasi + ' hari</td>' +
+      '<td data-l="Masa sewa">' + tgl(r.mulai) + ' → <b>' + tgl(r.berakhir) + '</b></td>' +
+      '<td data-l="Status"><span class="bd ' + s.k + '">' + s.t + '</span>' + (s.d ? '<small>' + s.d + '</small>' : '') + '</td>' +
+      '<td data-l="Pembayaran" class="pay"><b>' + rp(r.nominal) + '</b>' + (r.metode ? '<small>' + esc(r.metode) + '</small>' : '') + '<span class="bd ' + (lunas ? 'ok' : 'no') + '">' + esc(r.status_bayar) + '</span></td>' +
+      '<td class="ax"><a href="' + waLink(r) + '" target="_blank" rel="noopener" title="Chat pengingat via WhatsApp" aria-label="Chat ' + esc(r.nama) + ' lewat WhatsApp"><svg class="i" viewBox="0 0 24 24"><use href="#i-chat"/></svg></a>' +
+      '<button type="button" data-a="ext" title="Perpanjang" aria-label="Perpanjang sewa ' + esc(r.nama) + '"><svg class="i" viewBox="0 0 24 24"><use href="#i-clock"/></svg></button>' +
+      '<button type="button" data-a="edit" title="Edit" aria-label="Edit ' + esc(r.nama) + '"><svg class="i" viewBox="0 0 24 24"><use href="#i-edit"/></svg></button>' +
+      '<button type="button" class="del" data-a="del" title="Hapus" aria-label="Hapus ' + esc(r.nama) + '"><svg class="i" viewBox="0 0 24 24"><use href="#i-trash"/></svg></button></td></tr>'
+  }).join('')
+  const em = $('empty'); em.hidden = !!list.length && loaded
+  em.textContent = !loaded ? 'Memuat data…' : rows.length ? 'Tidak ada pelanggan yang cocok dengan pencarian atau filter ini.' : 'Belum ada data. Tekan “Tambah sewa” untuk mulai mencatat.'
+  em.hidden = loaded && !!list.length
+}
+
+const sisaTxt = r => { const l = stat(r).left; return l < 0 ? Math.abs(l) + ' hari lalu' : l === 0 ? 'hari ini' : l + ' hari lagi' }
+function fill(t, r) {
+  const v = { nama: r.nama, grup: r.grup || 'grupmu', bot: BOTNAME, berakhir: tgl(r.berakhir), mulai: tgl(r.mulai), sisa: sisaTxt(r), paket: r.durasi + ' hari', nominal: rp(r.nominal) }
+  return String(t).replace(/\{(\w+)\}/g, (m, k) => k in v ? v[k] : m)
+}
+function waLink(r) { return 'https://wa.me/' + esc(r.nomor) + '?text=' + encodeURIComponent(fill(stat(r).k === 'expired' ? SET.expired : SET.soon, r)) }
+function applySet(x) { x = x || {}; SET = { warn: Math.min(30, Math.max(1, parseInt(x.warn) || DEF.warn)), soon: String(x.soon || DEF.soon), expired: String(x.expired || DEF.expired) } }
+
+$('q').oninput = draw; $('so').onchange = draw
+$('fl').onclick = e => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.f; draw() }
+$('bref').onclick = () => load(false)
+
+/* ---------- dialog helper ---------- */
+document.querySelectorAll('dialog').forEach(d => {
+  d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close() })
+})
+function seg(id, val) { const box = $(id); if (val !== undefined) box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === val)); return (box.querySelector('[aria-pressed=true]') || {}).dataset.v }
+;['f-bayar', 'x-bayar'].forEach(id => $(id).onclick = e => { const b = e.target.closest('button'); if (b) seg(id, b.dataset.v) })
+const opts = (sel, arr, first) => { sel.innerHTML = (first || '') + arr.map(a => '<option>' + esc(a) + '</option>').join('') }
+opts($('f-metode'), METODE); opts($('x-metode'), METODE)
+const paketOpts = '<option value="">Custom</option>' + PAKET.map((p, i) => '<option value="' + i + '">' + esc(p.label) + '</option>').join('')
+$('f-paket').innerHTML = paketOpts; $('x-paket').innerHTML = paketOpts
+async function busy(btn, label, fn) { const t = btn.textContent; btn.disabled = true; btn.textContent = label; try { await fn() } finally { btn.disabled = false; btn.textContent = t } }
+
+/* ---------- tambah / edit ---------- */
+let editing = null
+function openForm(r) {
+  editing = r || null; $('ferr').hidden = true; $('dt').textContent = r ? 'Edit data sewa' : 'Tambah sewa'
+  $('f-nama').value = r ? r.nama : ''; $('f-nomor').value = r ? r.nomor : ''; $('f-grup').value = r ? r.grup : ''
+  const dur = r ? r.durasi : (PAKET[0] ? PAKET[0].hari : 30), mulai = r ? r.mulai : today()
+  $('f-durasi').value = dur; $('f-mulai').value = mulai; $('f-akhir').value = r ? r.berakhir : addDays(mulai, dur)
+  $('f-nominal').value = r ? r.nominal : (PAKET[0] ? PAKET[0].harga : '')
+  $('f-metode').value = r && METODE.includes(r.metode) ? r.metode : METODE[0]
+  seg('f-bayar', r ? r.status_bayar : 'Lunas'); $('f-cat').value = r ? r.catatan : ''
+  const pi = PAKET.findIndex(p => p.hari === dur && (!r || p.harga === r.nominal)); $('f-paket').value = r ? (pi >= 0 ? pi : '') : (PAKET[0] ? 0 : '')
+  $('dlg').showModal(); $('f-nama').focus()
+}
+$('badd').onclick = () => openForm()
+$('f-paket').onchange = () => { const p = PAKET[$('f-paket').value]; if (!p) return; $('f-durasi').value = p.hari; $('f-nominal').value = p.harga; syncAkhir() }
+const syncAkhir = () => { const m = $('f-mulai').value, d = parseInt($('f-durasi').value); if (validDate(m) && d > 0) $('f-akhir').value = addDays(m, d) }
+$('f-durasi').oninput = () => { $('f-paket').value = ''; syncAkhir() }
+$('f-mulai').onchange = syncAkhir
+$('f').onsubmit = async e => {
+  e.preventDefault(); const er = $('ferr'); er.hidden = true
+  const rec = { nama: $('f-nama').value.trim(), nomor: normNomor($('f-nomor').value), grup: $('f-grup').value.trim(), durasi: parseInt($('f-durasi').value), mulai: $('f-mulai').value, berakhir: $('f-akhir').value, nominal: parseInt($('f-nominal').value) || 0, metode: $('f-metode').value, status_bayar: seg('f-bayar'), catatan: $('f-cat').value.trim() }
+  const bad = !rec.nama ? 'Nama pelanggan wajib diisi.' : rec.nomor.length < 9 || rec.nomor.length > 16 ? 'Nomor WhatsApp tidak valid (contoh: 0812xxxxxxx).' : !(rec.durasi > 0) ? 'Durasi minimal 1 hari.' : !validDate(rec.mulai) || !validDate(rec.berakhir) ? 'Tanggal mulai dan berakhir wajib diisi.' : rec.berakhir < rec.mulai ? 'Tanggal berakhir tidak boleh sebelum tanggal mulai.' : ''
+  if (bad) { er.textContent = bad; er.hidden = false; return }
+  await busy($('fs'), 'Menyimpan…', async () => {
+    try {
+      if (editing) { const j = await api('update', { ...rec, id: editing.id }); rows = rows.map(r => r.id === editing.id ? norm(j.row) : r) }
+      else { const j = await api('add', rec); rows.push(norm(j.row)) }
+      $('dlg').close(); draw(); say(editing ? 'Perubahan disimpan' : 'Sewa ditambahkan')
+    } catch (x) { er.textContent = x.message; er.hidden = false }
+  })
+}
+const norm = r => ({ ...r, durasi: +r.durasi || 0, nominal: +r.nominal || 0, nomor: digits(r.nomor) })
+
+/* ---------- perpanjang ---------- */
+let ext = null
+function xBase() { return ext.berakhir > today() ? ext.berakhir : today() }
+function xPrev() { const h = parseInt($('x-hari').value); $('xprev').textContent = h > 0 ? 'Berakhir baru: ' + tgl(addDays(xBase(), h)) + (ext.berakhir > today() ? ' (disambung dari tanggal berakhir saat ini)' : ' (dihitung mulai hari ini, karena sewa sudah berakhir)') : '' }
+function openExt(r) {
+  ext = r; $('xerr').hidden = true; $('xwho').textContent = r.nama + ' · berakhir ' + tgl(r.berakhir)
+  const p = PAKET[0]; $('x-paket').value = p ? 0 : ''; $('x-hari').value = p ? p.hari : 30; $('x-nominal').value = p ? p.harga : ''
+  $('x-metode').value = METODE.includes(r.metode) ? r.metode : METODE[0]; seg('x-bayar', 'Lunas'); xPrev(); $('dx').showModal()
+}
+$('x-paket').onchange = () => { const p = PAKET[$('x-paket').value]; if (!p) return; $('x-hari').value = p.hari; $('x-nominal').value = p.harga; xPrev() }
+$('x-hari').oninput = () => { $('x-paket').value = ''; xPrev() }
+$('fx').onsubmit = async e => {
+  e.preventDefault(); const er = $('xerr'); er.hidden = true; const h = parseInt($('x-hari').value), n = parseInt($('x-nominal').value) || 0
+  if (!(h > 0)) { er.textContent = 'Jumlah hari minimal 1.'; er.hidden = false; return }
+  const bayar = seg('x-bayar'), awal = xBase(), baru = addDays(awal, h)
+  const cat = [ext.catatan, 'Perpanjang +' + h + ' hari (' + tgl(today()) + ', ' + rp(n) + ', ' + bayar.toLowerCase() + ')'].filter(Boolean).join(' | ').slice(-300)
+  const rec = { id: ext.id, durasi: ext.durasi + h, berakhir: baru, nominal: ext.nominal + n, metode: $('x-metode').value, status_bayar: ext.status_bayar !== 'Lunas' || bayar !== 'Lunas' ? 'Belum lunas' : 'Lunas', catatan: cat }
+  await busy($('xs'), 'Menyimpan…', async () => {
+    try { const j = await api('update', rec); rows = rows.map(r => r.id === ext.id ? norm(j.row) : r); $('dx').close(); draw(); say('Diperpanjang sampai ' + tgl(baru)) }
+    catch (x) { er.textContent = x.message; er.hidden = false }
+  })
+}
+
+/* ---------- hapus ---------- */
+let pend = null
+function ask(title, text, label, fn) { $('ddt').textContent = title; $('ddw').textContent = text; $('ds').textContent = label; pend = fn; $('dd').showModal() }
+$('fd').onsubmit = async e => { e.preventDefault(); await busy($('ds'), 'Memproses…', async () => { try { await pend(); $('dd').close() } catch (x) { say(x.message) } }) }
+
+$('rows').onclick = e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return
+  const r = rows.find(x => x.id === b.closest('tr').dataset.id); if (!r) return
+  if (b.dataset.a === 'edit') openForm(r)
+  else if (b.dataset.a === 'ext') openExt(r)
+  else ask('Hapus data ini?', r.nama + ' (+' + r.nomor + ') akan dihapus permanen dari data sewa.', 'Hapus', async () => { await api('delete', { id: r.id }); rows = rows.filter(x => x.id !== r.id); draw(); say('Data dihapus') })
+}
+
+/* ---------- pesan & pengaturan ---------- */
+const TAGS = [['{nama}', 'nama pelanggan'], ['{grup}', 'nama grup'], ['{bot}', 'nama bot'], ['{berakhir}', 'tanggal berakhir'], ['{sisa}', 'sisa waktu'], ['{paket}', 'durasi paket'], ['{nominal}', 'nominal bayar'], ['{mulai}', 'tanggal mulai']]
+$('s-chips').innerHTML = TAGS.map(t => '<button type="button" data-t="' + t[0] + '" title="' + t[1] + '">' + t[0] + '</button>').join('')
+let lastTA = $('s-soon'); ;['s-soon', 's-exp'].forEach(id => { $(id).onfocus = () => lastTA = $(id); $(id).oninput = sPrev })
+$('s-chips').onclick = e => { const b = e.target.closest('button'); if (!b) return; const t = lastTA, a = t.selectionStart ?? t.value.length, z = t.selectionEnd ?? a; t.setRangeText(b.dataset.t, a, z, 'end'); t.focus(); sPrev() }
+function sPrev() {
+  const t = today(), ex = { nama: 'Budi', grup: 'Budi Premium Apps', durasi: 30, nominal: 7000, mulai: addDays(t, -28) }
+  $('s-prev').innerHTML = '<b>Contoh: akan berakhir</b>' + esc(fill($('s-soon').value, { ...ex, berakhir: addDays(t, 2) })) + '<b>Contoh: sudah berakhir</b>' + esc(fill($('s-exp').value, { ...ex, berakhir: addDays(t, -5) }))
+}
+$('bset').onclick = () => { $('serr').hidden = true; $('s-warn').value = SET.warn; $('s-soon').value = SET.soon; $('s-exp').value = SET.expired; sPrev(); $('dset').showModal() }
+$('s-reset').onclick = () => { $('s-warn').value = DEF.warn; $('s-soon').value = DEF.soon; $('s-exp').value = DEF.expired; sPrev() }
+$('fset').onsubmit = async e => {
+  e.preventDefault(); const er = $('serr'); er.hidden = true
+  const x = { warn: parseInt($('s-warn').value), soon: $('s-soon').value.trim(), expired: $('s-exp').value.trim() }
+  if (!(x.warn >= 1 && x.warn <= 30)) { er.textContent = 'Batas “segera habis” harus 1–30 hari.'; er.hidden = false; return }
+  if (!x.soon || !x.expired) { er.textContent = 'Kedua pesan wajib diisi.'; er.hidden = false; return }
+  await busy($('ss'), 'Menyimpan…', async () => {
+    try { await api('saveSettings', x); applySet(x); $('dset').close(); draw(); say('Pengaturan disimpan') } catch (x2) { er.textContent = x2.message; er.hidden = false }
+  })
+}
+
+/* ---------- ekspor CSV ---------- */
+$('bcsv').onclick = () => {
+  if (!rows.length) return say('Belum ada data untuk diekspor')
+  const H = ['nama', 'nomor', 'grup', 'durasi', 'mulai', 'berakhir', 'status_sewa', 'nominal', 'metode', 'status_bayar', 'catatan']
+  const cell = (k, r) => { const v = k === 'status_sewa' ? stat(r).t : r[k]; return k === 'nomor' ? '="' + v + '"' : '"' + String(v ?? '').replace(/"/g, '""') + '"' }
+  const csv = '\ufeff' + H.join(',') + '\n' + rows.map(r => H.map(k => cell(k, r)).join(',')).join('\n')
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'data-sewa-' + today() + '.csv'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  say('CSV diunduh')
+}
+
+/* ---------- tab, ringkasan kas, pengeluaran, pengingat panel ---------- */
+const KAT = ['Panel/Hosting', 'Domain', 'API/Layanan', 'Promosi', 'Bagi hasil', 'Lainnya']
+let keluar = [], ingat = [], testi = [], tab = 'sewa', bln = 'semua'
+const WHO = () => store.get('cz_who') || '', bulan = s => String(s).slice(0, 7)
+const nrm = r => { const o = { ...r }; ['nominal', 'biaya', 'siklus', 'ingatkan', 'durasi'].forEach(k => { if (k in o) o[k] = +o[k] || 0 }); if ('nomor' in o) o.nomor = digits(o.nomor); return o }
+const fail = (el, m) => { el.textContent = m; el.hidden = false }
+const blnTxt = b => parse(b + '-01').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
+const ico = (a, t, n) => '<button type="button" data-a="' + a + '" title="' + t + '" aria-label="' + t + ' ' + esc(n) + '"><svg class="i" viewBox="0 0 24 24"><use href="#i-' + { ext: 'clock', edit: 'edit', del: 'trash' }[a] + '"/></svg></button>'
+const iSt = r => { const left = diff(r.tempo, today()); return { left, due: left <= r.ingatkan, k: left < 0 ? 'expired' : left <= r.ingatkan ? 'segera' : 'aktif', t: left < 0 ? 'Terlambat ' + -left + ' hari' : left === 0 ? 'Jatuh tempo hari ini' : left + ' hari lagi' } }
+
+function drawKas() {
+  const ms = [...new Set([bulan(today()), ...rows.map(r => bulan(r.mulai)), ...keluar.map(k => bulan(k.tanggal))])].filter(x => /^\d{4}-\d{2}$/.test(x)).sort().reverse()
+  if (bln !== 'semua' && !ms.includes(bln)) bln = 'semua'
+  const inM = d => bln === 'semua' || bulan(d) === bln, ks = keluar.filter(k => inM(k.tanggal))
+  let masuk = 0, tagih = 0, nT = 0
+  rows.forEach(r => { if (!inM(r.mulai)) return; if (r.status_bayar === 'Lunas') masuk += r.nominal; else { tagih += r.nominal; nT++ } })
+  const out = ks.reduce((a, k) => a + k.nominal, 0), laba = masuk - out
+  $('st').innerHTML = '<label class="stat mp">Periode<select id="bsel"><option value="semua">Semua waktu</option>' + ms.map(m => '<option value="' + m + '"' + (m === bln ? ' selected' : '') + '>' + blnTxt(m) + '</option>').join('') + '</select></label>' +
+    [['ok', 'Pemasukan', rp(masuk), 'sewa lunas'], ['bad', 'Pengeluaran', rp(out), ks.length + ' catatan'], [laba < 0 ? 'bad' : 'ok big', 'Laba bersih', rp(laba), 'pemasukan − pengeluaran'], ['warn', 'Belum dibayar', rp(tagih), nT + ' pelanggan']]
+      .map(s => '<div class="stat ' + s[0] + '"><span>' + s[1] + '</span><b>' + s[2] + '</b><small>' + s[3] + '</small></div>').join('')
+}
+$('st').onchange = e => { if (e.target.id === 'bsel') { bln = e.target.value; draw() } }
+function drawTabs() { document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === tab)); ['sewa', 'keluar', 'ingat', 'testi'].forEach(t => $('p-' + t).hidden = t !== tab) }
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; draw() } }
+
+function drawKeluar() {
+  const l = keluar.filter(k => bln === 'semua' || bulan(k.tanggal) === bln).sort((a, b) => b.tanggal.localeCompare(a.tanggal)), by = {}
+  l.forEach(k => by[k.kategori] = (by[k.kategori] || 0) + k.nominal)
+  $('kcat').innerHTML = Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => '<span class="bd segera">' + esc(k) + ' · <b>' + rp(v) + '</b></span>').join('')
+  $('krows').innerHTML = l.map(k => '<tr data-id="' + esc(k.id) + '"><td data-l="Kategori"><b>' + esc(k.kategori) + '</b>' + (k.keterangan ? '<small>' + esc(k.keterangan) + '</small>' : '') + '</td><td data-l="Tanggal">' + tgl(k.tanggal) + '</td><td data-l="Nominal"><b>' + rp(k.nominal) + '</b><small>' + esc([k.metode, k.oleh].filter(Boolean).join(' · ')) + '</small></td><td class="ax">' + ico('edit', 'Edit', k.kategori) + ico('del', 'Hapus', k.kategori) + '</td></tr>').join('')
+  $('kempty').hidden = !!l.length
+}
+function drawIngat() {
+  const l = [...ingat].sort((a, b) => a.tempo.localeCompare(b.tempo))
+  $('irows').innerHTML = l.map(r => { const s = iSt(r); return '<tr data-id="' + esc(r.id) + '"><td data-l="Layanan"><b>' + esc(r.nama) + '</b><small>' + esc(r.jenis) + (r.catatan ? ' · ' + esc(r.catatan) : '') + '</small></td><td data-l="Jatuh tempo"><b>' + tgl(r.tempo) + '</b><br><span class="bd ' + s.k + '">' + s.t + '</span></td><td data-l="Biaya"><b>' + rp(r.biaya) + '</b><small>tiap ' + r.siklus + ' hari</small></td><td class="ax">' + ico('ext', 'Sudah diperpanjang', r.nama) + ico('edit', 'Edit', r.nama) + ico('del', 'Hapus', r.nama) + '</td></tr>' }).join('')
+  $('iempty').hidden = !!l.length
+}
+function drawDue() {
+  const d = ingat.filter(r => iSt(r).due).sort((a, b) => a.tempo.localeCompare(b.tempo)), n = d.length
+  $('tb-i').hidden = !n; $('tb-i').textContent = n; $('dueBan').hidden = !n
+  $('dueBan').innerHTML = n ? '<b>⏰ Jangan lupa perpanjang:</b> ' + d.map(r => esc(r.nama) + ' (' + iSt(r).t.toLowerCase() + ')').join(', ') + '<button type="button" class="lnk">Buka pengingat</button>' : ''
+  document.title = (n ? '(' + n + ') ' : '') + 'Admin – Cizzy Bot'
+}
+$('dueBan').onclick = e => { if (e.target.closest('button')) { tab = 'ingat'; draw() } }
+
+async function save(t, rec, editing, btn, dlg, er) {
+  await busy(btn, 'Menyimpan…', async () => {
+    try {
+      const j = await api(editing ? 'update' : 'add', editing ? { ...rec, id: editing.id } : rec, t), n = nrm(j.row), arr = t === 'keluar' ? keluar : ingat, i = arr.findIndex(x => x.id === n.id)
+      i < 0 ? arr.push(n) : arr[i] = n; dlg.close(); draw(); say('Tersimpan')
+    } catch (x) { fail(er, x.message) }
+  })
+}
+const wire = (id, get, edit, del, ext) => $(id).onclick = e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return
+  const r = get().find(x => x.id === b.closest('tr').dataset.id); if (!r) return
+  b.dataset.a === 'edit' ? edit(r) : b.dataset.a === 'del' ? del(r) : ext(r)
+}
+
+/* testimoni (moderasi) */
+const TS = { Menunggu: 'segera', Tampil: 'aktif', Ditolak: 'expired' }
+const tb = (a, ic, t, n) => '<button type="button" data-a="' + a + '" title="' + t + '" aria-label="' + t + ' testimoni ' + esc(n) + '"><svg class="i" viewBox="0 0 24 24"><use href="#i-' + ic + '"/></svg></button>'
+function drawTesti() {
+  const o = { Menunggu: 0, Tampil: 1, Ditolak: 2 }, l = [...testi].sort((a, b) => o[a.status] - o[b.status] || String(b.dibuat).localeCompare(String(a.dibuat))), w = testi.filter(x => x.status === 'Menunggu').length
+  $('tb-t').hidden = !w; $('tb-t').textContent = w
+  $('trows').innerHTML = l.map(t => '<tr data-id="' + esc(t.id) + '"><td data-l="Pengirim"><b>' + esc(t.nama) + '</b><small>' + esc(t.grup || 'Tanpa grup') + '</small><small>' + '★'.repeat(t.bintang) + '☆'.repeat(5 - t.bintang) + ' · ' + tgl(String(t.dibuat).slice(0, 10)) + '</small></td><td data-l="Isi">' + esc(t.isi) + '</td><td data-l="Status"><span class="bd ' + (TS[t.status] || 'segera') + '">' + esc(t.status) + '</span></td><td class="ax">' + (t.status !== 'Tampil' ? tb('ok', 'check', 'Tampilkan', t.nama) : '') + (t.status !== 'Ditolak' ? tb('no', 'x', t.status === 'Tampil' ? 'Sembunyikan' : 'Tolak', t.nama) : '') + tb('del', 'trash', 'Hapus', t.nama) + '</td></tr>').join('')
+  $('tempty').hidden = !!l.length
+}
+$('trows').onclick = async e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return
+  const t = testi.find(x => x.id === b.closest('tr').dataset.id); if (!t) return
+  if (b.dataset.a === 'del') return ask('Hapus testimoni?', 'Testimoni dari ' + t.nama + ' akan dihapus permanen.', 'Hapus', async () => { await api('delete', { id: t.id }, 'testi'); testi = testi.filter(x => x.id !== t.id); draw(); say('Testimoni dihapus') })
+  b.disabled = true
+  try { const j = await api('update', { id: t.id, status: b.dataset.a === 'ok' ? 'Tampil' : 'Ditolak' }, 'testi'); testi = testi.map(x => x.id === t.id ? nrm(j.row) : x); draw(); say(j.row.status === 'Tampil' ? 'Testimoni ditampilkan di web' : 'Testimoni disembunyikan') } catch (x) { b.disabled = false; say(x.message) }
+}
+
+/* pengeluaran */
+let ek = null
+opts($('k-kat'), KAT); opts($('k-met'), METODE)
+function openK(k) {
+  ek = k || null; $('kerr').hidden = true; $('kt').textContent = k ? 'Edit pengeluaran' : 'Tambah pengeluaran'
+  $('k-tgl').value = k ? k.tanggal : today(); $('k-kat').value = k && KAT.includes(k.kategori) ? k.kategori : KAT[0]; $('k-nom').value = k ? k.nominal : ''
+  $('k-met').value = k && METODE.includes(k.metode) ? k.metode : METODE[0]; $('k-ket').value = k ? k.keterangan : ''; $('dk').showModal(); $('k-nom').focus()
+}
+$('kadd').onclick = () => openK()
+$('fk').onsubmit = e => {
+  e.preventDefault(); const er = $('kerr'); er.hidden = true
+  const rec = { tanggal: $('k-tgl').value, kategori: $('k-kat').value, nominal: parseInt($('k-nom').value) || 0, metode: $('k-met').value, keterangan: $('k-ket').value.trim(), oleh: ek ? ek.oleh : WHO() }
+  if (!validDate(rec.tanggal)) return fail(er, 'Tanggal wajib diisi.')
+  if (rec.nominal < 1) return fail(er, 'Nominal minimal Rp 1.')
+  save('keluar', rec, ek, $('ks'), $('dk'), er)
+}
+wire('krows', () => keluar, openK, k => ask('Hapus pengeluaran?', k.kategori + ' · ' + rp(k.nominal) + ' (' + tgl(k.tanggal) + ') akan dihapus.', 'Hapus', async () => { await api('delete', { id: k.id }, 'keluar'); keluar = keluar.filter(x => x.id !== k.id); draw(); say('Pengeluaran dihapus') }))
+
+/* pengingat panel */
+let ei = null
+opts($('i-jenis'), ['Panel/Hosting', 'Domain', 'API/Layanan', 'Lainnya'])
+function openI(r) {
+  ei = r || null; $('ierr').hidden = true; $('it').textContent = r ? 'Edit pengingat' : 'Tambah pengingat'
+  $('i-nama').value = r ? r.nama : 'Panel bot ' + BOTNAME; $('i-jenis').value = r ? r.jenis : 'Panel/Hosting'; $('i-tempo').value = r ? r.tempo : addDays(today(), 30)
+  $('i-siklus').value = r ? r.siklus : 30; $('i-biaya').value = r ? r.biaya : ''; $('i-ing').value = r ? r.ingatkan : 3; $('i-cat').value = r ? r.catatan : ''; $('di').showModal(); $('i-nama').focus()
+}
+$('iadd').onclick = () => openI()
+$('fi').onsubmit = e => {
+  e.preventDefault(); const er = $('ierr'); er.hidden = true
+  const rec = { nama: $('i-nama').value.trim(), jenis: $('i-jenis').value, tempo: $('i-tempo').value, siklus: parseInt($('i-siklus').value) || 0, biaya: parseInt($('i-biaya').value) || 0, ingatkan: parseInt($('i-ing').value) || 0, catatan: $('i-cat').value.trim() }
+  if (!rec.nama) return fail(er, 'Nama layanan wajib diisi.')
+  if (!validDate(rec.tempo)) return fail(er, 'Tanggal jatuh tempo wajib diisi.')
+  if (rec.siklus < 1) return fail(er, 'Siklus minimal 1 hari.')
+  save('ingat', rec, ei, $('is'), $('di'), er)
+}
+function renew(r) {
+  const baru = addDays(r.tempo > today() ? r.tempo : today(), r.siklus)
+  ask('Sudah diperpanjang?', r.nama + ' → jatuh tempo baru ' + tgl(baru) + (r.biaya ? '. Biaya ' + rp(r.biaya) + ' otomatis dicatat sebagai pengeluaran.' : '.'), 'Ya, sudah', async () => {
+    const j = await api('update', { id: r.id, tempo: baru }, 'ingat'); ingat = ingat.map(x => x.id === r.id ? nrm(j.row) : x)
+    if (r.biaya > 0) { const k = await api('add', { tanggal: today(), kategori: KAT.includes(r.jenis) ? r.jenis : 'Lainnya', keterangan: 'Perpanjang ' + r.nama, nominal: r.biaya, metode: '', oleh: WHO() }, 'keluar'); keluar.push(nrm(k.row)) }
+    draw(); say('Jatuh tempo baru: ' + tgl(baru))
+  })
+}
+wire('irows', () => ingat, openI, r => ask('Hapus pengingat?', r.nama + ' akan dihapus.', 'Hapus', async () => { await api('delete', { id: r.id }, 'ingat'); ingat = ingat.filter(x => x.id !== r.id); draw(); say('Pengingat dihapus') }), renew)
+
+/* ---------- mulai ---------- */
+$('lw').value = WHO()
+document.querySelectorAll('.nm').forEach(e => e.textContent = BOTNAME)
+if (token) openApp(); else showLogin()
+})()
