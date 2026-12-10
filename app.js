@@ -12,7 +12,14 @@ const svg = n => '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use hre
 /* identitas & kontak */
 document.querySelectorAll('#nm,#nm2,#nm3').forEach(e => e.textContent = BOT.nama)
 document.title = BOT.nama + ' – Bot toko untuk grup WhatsApp jualan'
-document.querySelectorAll('[data-sewa]').forEach(a => { a.href = wa(BOT.owner[0], 'Halo kak, saya mau sewa ' + BOT.nama); a.target = '_blank'; a.rel = 'noopener' })
+/* sewa lewat 2 admin: tombol ganda, atau dialog pilihan (menu atas & dock HP) */
+const msg = 'Halo kak, saya mau sewa ' + BOT.nama, fmtNo = n => '+' + n.replace(/^(\d{2})(\d{3})(\d{4})(\d+)$/, '$1 $2-$3-$4')
+const adm = BOT.owner.map((n, i) => ({ n, label: 'Admin ' + (i + 1), href: wa(n, msg) }))
+document.querySelectorAll('[data-pair]').forEach(el => { el.innerHTML = adm.map((a, i) => '<a class="btn' + (i === 0 ? (el.dataset.pair === 'kun' ? ' kun' : '') : ' alt') + '" href="' + a.href + '" target="_blank" rel="noopener"><svg class="i" viewBox="0 0 24 24"><use href="#i-chat"/></svg>' + a.label + '</a>').join('') })
+$('sopts').innerHTML = adm.map(a => '<a class="sopt" href="' + a.href + '" target="_blank" rel="noopener"><span class="av">' + a.label.slice(-1) + '</span><span><b>' + a.label + '</b><small>' + fmtNo(a.n) + '</small></span><span class="go">Chat →</span></a>').join('')
+const sdlg = $('sewaDlg')
+document.querySelectorAll('[data-sewa-open]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); sdlg.showModal() }))
+sdlg.addEventListener('click', e => { if (e.target === sdlg || e.target.closest('[data-x]') || e.target.closest('.sopt')) sdlg.close() })
 $('bot').href = wa(BOT.nomor, '.menu'); $('num').textContent = '+' + BOT.nomor
 $('ver').textContent = 'Versi ' + BOT.versi + ' · ' + BOT.tanggal
 const perHari = h => num(h[1]) / num(h[0])
@@ -52,11 +59,14 @@ const S = [
 ]
 const chat2 = $('chat2'), stepsBox = $('steps')
 S.forEach((s, i) => stepsBox.insertAdjacentHTML('beforeend', '<div class="st" data-i="' + i + '"><small>Langkah ' + (i + 1) + ' dari ' + S.length + '</small><h3>' + s[0] + '</h3><p>' + s[1] + '</p></div>'))
-let storyAt = -1
+const SN = ['Katalog', 'Order', 'Proses', 'Selesai']
+stepsBox.querySelector('h2').insertAdjacentHTML('afterend', '<div class="sn" id="sn" role="group" aria-label="Langkah order">' + S.map((x, i) => '<button type="button" data-i="' + i + '">' + (i + 1) + '. ' + SN[i] + '</button>').join('') + '</div>')
+let storyAt = -1, auto = 0
 function story(i) {
   if (i === storyAt) return; storyAt = i; chat2.innerHTML = ''
   S.slice(0, i + 1).forEach(s => s[2].forEach(m => bubble(chat2, m[0], m[1])))
   document.querySelectorAll('.st').forEach(e => e.classList.toggle('on', +e.dataset.i === i))
+  document.querySelectorAll('#sn button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === i))
   chat2.scrollTop = chat2.scrollHeight - chat2.clientHeight > 0 ? chat2.scrollHeight : 0
 }
 const sio = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && story(+e.target.dataset.i)), { rootMargin: '-40% 0px -40% 0px' })
@@ -75,18 +85,21 @@ $('ctitle').textContent = total + ' perintah siap pakai'
 
 /* perintah */
 let cat = 'semua'
+const PAGE = 8, STEP = 12; let shown = PAGE
 const cats = $('cats'), box = $('cmds'), q = $('q')
-;[{ k: 'semua', nama: 'Semua' }, ...M].forEach(m => { const b = document.createElement('button'); b.textContent = m.k === 'semua' ? 'Semua' : (m.admin ? 'Admin ' : m.nama.charAt(0).toUpperCase() + m.nama.slice(1)) + (m.admin ? m.nama : ''); b.setAttribute('aria-pressed', m.k === 'semua'); b.onclick = () => { cat = m.k; cats.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); draw() }; cats.append(b) })
+;[{ k: 'semua', nama: 'Semua' }, ...M].forEach(m => { const b = document.createElement('button'); b.textContent = m.k === 'semua' ? 'Semua' : (m.admin ? 'Admin ' : m.nama.charAt(0).toUpperCase() + m.nama.slice(1)) + (m.admin ? m.nama : ''); b.setAttribute('aria-pressed', m.k === 'semua'); b.onclick = () => { cat = m.k; shown = PAGE; cats.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); draw() }; cats.append(b) })
 function draw() {
-  const s = q.value.trim().toLowerCase(); let html = '', n = 0
-  M.filter(m => cat === 'semua' || m.k === cat).forEach(m => m.rows.forEach(r => {
-    const d = cl(r[1]); if (s && !(r[0] + ' ' + d).toLowerCase().includes(s)) return; n++
-    html += '<div class="cmd"><code>' + esc(r[0]) + '</code><small>' + esc(d) + '</small><button data-c="' + esc(r[0]) + '">Salin</button></div>'
-  }))
-  box.innerHTML = html; $('none').hidden = n > 0
+  const s = q.value.trim().toLowerCase(), hit = []
+  M.filter(m => cat === 'semua' || m.k === cat).forEach(m => m.rows.forEach(r => { const d = cl(r[1]); if (!s || (r[0] + ' ' + d).toLowerCase().includes(s)) hit.push([r[0], d]) }))
+  box.innerHTML = hit.slice(0, shown).map(r => '<div class="cmd"><code>' + esc(r[0]) + '</code><small>' + esc(r[1]) + '</small><button data-c="' + esc(r[0]) + '">Salin</button></div>').join('')
+  $('none').hidden = hit.length > 0
+  const left = hit.length - shown
+  $('cinfo').textContent = hit.length ? 'Menampilkan ' + Math.min(shown, hit.length) + ' dari ' + hit.length + ' perintah' : ''
+  $('more').hidden = left <= 0; $('more').textContent = 'Tampilkan ' + Math.min(STEP, left) + ' lagi'
 }
+$('more').onclick = () => { shown += STEP; draw() }
 box.onclick = e => { const b = e.target.closest('button'); if (!b) return; const w = b.dataset.c.match(/^\S+/)[0]; copy(w, 'Disalin: ' + w) }
-q.oninput = draw; draw()
+q.oninput = () => { shown = PAGE; draw() }; draw()
 
 /* harga & update */
 $('plans').innerHTML = BOT.harga.map((h, i) => { const best = h === murah && BOT.harga.length > 1
@@ -94,7 +107,7 @@ $('plans').innerHTML = BOT.harga.map((h, i) => { const best = h === murah && BOT
 $('utitle').textContent = 'Update versi ' + BOT.versi + ' · ' + BOT.tanggal
 const sec = (t, a) => a.length ? '<h3>' + t + '</h3><ul>' + a.map(x => Array.isArray(x) ? '<li><b>' + esc(cl(x[0])) + '</b>' + esc(cl(x[1])) + '</li>' : '<li>' + esc(cl(x)) + '</li>').join('') + '</ul>' : ''
 $('log').innerHTML = sec('Baru', BOT.baru) + sec('Diubah', BOT.ubah) + sec('Diperbaiki', BOT.perbaikan)
-document.querySelector('footer .wrap').insertAdjacentHTML('beforeend', '<p>Owner: ' + BOT.owner.map(n => '<a href="' + wa(n) + '" target="_blank" rel="noopener">+' + n + '</a>').join(' · ') + '</p>')
+document.querySelector('footer .wrap').insertAdjacentHTML('beforeend', '<p>Hubungi: ' + BOT.owner.map((n, i) => '<a href="' + wa(n) + '" target="_blank" rel="noopener">Admin ' + (i + 1) + ' (+' + n + ')</a>').join(' · ') + '</p>')
 
 /* animasi scroll: elemen masuk dan keluar (arah keluar ikut arah scroll) */
 const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches
@@ -122,3 +135,10 @@ addEventListener('scroll', () => { if (scrollY < 500) { if (!cleared) { cleared 
 const dockLinks = [...document.querySelectorAll('#dock a[href^="#"]')]
 const dio = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && dockLinks.forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + e.target.id))), { rootMargin: '-45% 0px -50% 0px' })
 dockLinks.forEach(a => { const t = document.querySelector(a.getAttribute('href')); t && dio.observe(t) })
+
+/* alur di HP: pilih langkah lewat tombol (otomatis ganti tiap beberapa detik), tidak menahan scroll halaman */
+const mob = matchMedia('(max-width:900px)')
+function autoplay(on) { clearInterval(auto); if (on && mob.matches && !reduce) auto = setInterval(() => story((storyAt + 1) % S.length), 5500) }
+$('sn').onclick = e => { const b = e.target.closest('button'); if (!b) return; autoplay(false); story(+b.dataset.i) }
+new IntersectionObserver(es => autoplay(es[0].isIntersecting && !$('sn').dataset.t), { threshold: .4 }).observe($('alur'))
+$('sn').addEventListener('click', () => $('sn').dataset.t = '1')

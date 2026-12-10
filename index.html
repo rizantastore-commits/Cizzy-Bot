@@ -13,8 +13,8 @@
 <div class="prog" id="prog"></div>
 <header class="top" id="top-h"><div class="wrap bar">
   <a class="logo" href="#top"><span class="mark" aria-hidden="true"></span><b id="nm">Cizzy Bot</b></a>
-  <nav aria-label="Utama"><a href="#fitur">Fitur</a><a href="#alur">Cara kerja</a><a href="#perintah">Perintah</a><a href="#harga">Harga</a><a href="#update">Update</a></nav>
-  <a class="btn sm" data-sewa href="#harga">Sewa bot</a>
+  <nav aria-label="Utama"><a href="#testimoni">Testimoni</a><a href="#fitur">Fitur</a><a href="#alur">Cara kerja</a><a href="#perintah">Perintah</a><a href="#harga">Harga</a><a href="#update">Update</a></nav>
+  <a class="btn sm" data-sewa-open href="#harga">Sewa bot</a>
 </div></header>
 
 <main id="top">
@@ -24,7 +24,7 @@
     <h1 data-r style="--d:.05s">Bot yang menjaga toko di grup WhatsApp-mu</h1>
     <p class="lead" data-r style="--d:.12s">Pembeli ketik nama produk, katalog muncul. Ketik <code>.order</code>, admin langsung ditag. Nota, rekap omset, dan anti-spam jalan sendiri.</p>
     <p class="from" id="from" data-r style="--d:.18s"></p>
-    <div class="cta" data-r style="--d:.24s"><a class="btn" data-sewa href="#">Sewa lewat WhatsApp</a><a class="btn ghost" href="#alur">Lihat cara kerjanya</a></div>
+    <div class="cta" data-r style="--d:.24s"><span class="pair" data-pair></span><a class="btn ghost" href="#alur">Lihat cara kerjanya</a></div>
   </div>
   <div class="stage" id="stage">
     <div class="pw">
@@ -42,7 +42,18 @@
 
 <section class="stats"><div class="wrap sgrid" id="stats"></div></section>
 
+<section id="testimoni" class="dark"><div class="wrap">
+  <div class="thead" data-r>
+    <div><p class="eyebrow">Testimoni</p><h2>Kata mereka yang sudah sewa</h2><p class="sub">Testimoni dikirim langsung oleh member dan ditampilkan setelah disetujui admin.</p></div>
+    <button class="btn kun" id="tw" type="button">Tulis testimoni</button>
+  </div>
+</div>
+<div class="hang" id="hang" aria-live="polite"><div class="rail" id="rail"></div></div>
+<p class="swipe">Geser ke samping untuk membaca testimoni lainnya →</p>
+</section>
+
 <section id="fitur"><div class="wrap">
+  <p class="eyebrow" data-r>Fitur</p>
   <h2 data-r>Yang dikerjakan bot untuk tokomu</h2>
   <p class="sub" data-r>Semua fitur ini ikut tersewa. Tidak ada paket berjenjang.</p>
   <ul class="fit" id="fit"></ul>
@@ -51,22 +62,27 @@
 <section id="alur" class="dark"><div class="wrap agrid">
   <div class="sticky"><div class="phone"><div class="ph-h"><span class="av">C</span><div><b>Grup Toko</b><small>bot aktif</small></div></div><div class="chat" id="chat2"></div></div></div>
   <div class="steps" id="steps">
-    <h2 data-r>Dari order sampai selesai, semua di chat</h2>
+    <p class="eyebrow" data-r>Cara kerja</p>
+  <h2 data-r>Dari order sampai selesai, semua di chat</h2>
   </div>
 </div></section>
 
 <section id="perintah" class="tint"><div class="wrap">
+  <p class="eyebrow" data-r>Perintah</p>
   <h2 id="ctitle" data-r>Daftar perintah</h2>
   <p class="sub" data-r>Cari perintah, tekan Salin, tempel di grup. Daftar ini dibaca langsung dari script bot.</p>
   <div class="tools" data-r><input id="q" type="search" placeholder="Cari, misalnya nota atau stiker" aria-label="Cari perintah"><div class="cats" id="cats" role="group" aria-label="Kategori"></div></div>
   <div class="cmds" id="cmds"></div>
+  <div class="more"><p id="cinfo"></p><button class="btn ghost" id="more" type="button"></button></div>
   <p class="none" id="none" hidden>Tidak ada perintah yang cocok. Coba kata lain, atau pilih kategori Semua.</p>
 </div></section>
 
 <section id="harga"><div class="wrap">
+  <p class="eyebrow" data-r>Harga</p>
   <h2 data-r>Harga sewa</h2>
   <p class="sub" data-r>Satu harga per grup. Semua fitur terbuka.</p>
   <div class="plans" id="plans"></div>
+  <div class="pickrow" data-r><span>Mau sewa? Pilih admin yang sedang aktif:</span><span class="pair" data-pair></span></div>
   <ol class="how">
     <li data-r><b>Hubungi owner</b><span>Pilih durasi, bayar, lalu minta bot diaktifkan.</span></li>
     <li data-r style="--d:.1s"><b>Invite bot ke grup</b><span>Tambahkan nomor <code id="num"></code> ke grup tokomu.</span></li>
@@ -74,24 +90,16 @@
   </ol>
 </div></section>
 
-<section id="testimoni" class="dark"><div class="wrap">
-  <div class="thead" data-r>
-    <div><h2>Kata mereka yang sudah sewa</h2><p class="sub">Testimoni dikirim langsung oleh member dan ditampilkan setelah disetujui admin.</p></div>
-    <button class="btn kun" id="tw" type="button">Tulis testimoni</button>
-  </div>
-</div>
-<div class="hang" id="hang" aria-live="polite"><div class="rail" id="rail"></div></div>
-<p class="swipe">Geser ke samping untuk membaca testimoni lainnya →</p>
-</section>
 
 <dialog id="tdlg" aria-labelledby="tdt">
   <form id="tf" novalidate>
     <h2 id="tdt">Tulis testimoni</h2>
-    <p class="tm">Ceritakan pengalamanmu pakai bot ini. Setelah dicek admin, testimonimu tampil di situs.</p>
+    <p class="tm">Cukup 1 menit. Setelah dicek admin, testimonimu tampil di bagian atas situs.</p>
     <label>Nama<input id="t-nama" maxlength="60" autocomplete="name" required></label>
     <label>Nama grup / toko <small>(opsional)</small><input id="t-grup" maxlength="100"></label>
     <div><span class="lb">Penilaian</span><div class="rate" id="t-rate" role="group" aria-label="Penilaian bintang"></div></div>
     <label>Testimoni<textarea id="t-isi" rows="4" maxlength="400" required placeholder="Contoh: Sejak pakai bot, order tertata dan nggak ada yang kelewat."></textarea><small id="t-cnt">0/400</small></label>
+    <div class="qk" id="t-qk" aria-label="Pilihan cepat, klik untuk menambahkan ke testimoni"></div>
     <input class="hp" id="t-web" tabindex="-1" autocomplete="off" aria-hidden="true">
     <p class="terr" id="t-err" role="alert" hidden></p>
     <div class="tact"><button type="button" class="btn ghost" data-x>Batal</button><button class="btn" id="t-send" type="submit">Kirim testimoni</button></div>
@@ -99,14 +107,15 @@
 </dialog>
 
 <section id="update" class="tint"><div class="wrap">
+  <p class="eyebrow" data-r>Update</p>
   <h2 id="utitle" data-r>Update terbaru</h2>
   <div id="log" class="log" data-r></div>
 </div></section>
 
 <section class="band"><div class="wrap" data-r>
   <div><h2>Siap bikin tokomu jalan sendiri?</h2>
-  <p>Chat owner, bot aktif di grupmu hari ini juga.</p></div>
-  <div class="cta"><a class="btn kun" data-sewa href="#">Sewa lewat WhatsApp</a><a class="btn ghost" id="bot" href="#" target="_blank" rel="noopener">Coba chat bot</a></div>
+  <p>Pilih Admin 1 atau Admin 2. Kalau salah satu belum membalas, chat admin yang lain.</p></div>
+  <div class="cta"><span class="pair" data-pair="kun"></span><a class="btn ghost" id="bot" href="#" target="_blank" rel="noopener">Coba chat bot</a></div>
 </div></section>
 </main>
 
@@ -120,11 +129,20 @@
   <a href="#alur"><svg class="i" viewBox="0 0 24 24"><use href="#i-cart"/></svg>Alur</a>
   <a href="#perintah"><svg class="i" viewBox="0 0 24 24"><use href="#i-type"/></svg>Perintah</a>
   <a href="#harga"><svg class="i" viewBox="0 0 24 24"><use href="#i-tag"/></svg>Harga</a>
-  <a class="sewa" data-sewa href="#"><svg class="i" viewBox="0 0 24 24"><use href="#i-bolt"/></svg>Sewa</a>
+  <a class="sewa" data-sewa-open href="#harga"><svg class="i" viewBox="0 0 24 24"><use href="#i-bolt"/></svg>Sewa</a>
 </nav>
+<dialog id="sewaDlg" aria-labelledby="sdt">
+  <div class="sd">
+    <h2 id="sdt">Pilih admin untuk sewa</h2>
+    <p>Ada dua admin yang siap melayani. Kalau salah satu belum membalas, langsung chat admin yang lain.</p>
+    <div class="sopts" id="sopts"></div>
+    <button type="button" class="btn ghost" data-x>Tutup</button>
+  </div>
+</dialog>
 <div id="toast" role="status"></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
 <symbol id="i-cart" viewBox="0 0 24 24"><path d="M6 6h15l-1.5 9h-12zM6 6 5 3H2M9 20.5h.01M18 20.5h.01"/></symbol>
 <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6"/></symbol>
 <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
