@@ -7,6 +7,8 @@
  * 3. Jalankan fungsi setup() sekali. Sheet "Sewa", "Keluar", "Pengingat", "Testimoni" dibuat otomatis.
  * 4. Deploy > Manage deployments > edit > Version: New version (Execute as: Me, Who has access: Anyone).
  *
+ * STATUS BOT: Script Properties > tambah BOT_KEY (sama dengan WEB_API_KEY di config.js bot). Bot mengirim denyut tiap ±2 menit.
+ *
  * SATU AKUN UNTUK DUA OWNER: tiap login dapat token sendiri, jadi Owner A dan B bisa masuk bersamaan.
  * Token berlaku 30 hari (ditandatangani HMAC, tanpa disimpan di server). Mau paksa semua perangkat keluar?
  * Ubah Script Property SESSION_VER (misal jadi 2) atau ganti password.
@@ -49,6 +51,8 @@ function route_(req) {
   if (a === 'login') return login_(d)
   if (a === 'testiList') return { ok: true, rows: readAll_(TB.testi).filter(r => r.status === 'Tampil').reverse().slice(0, 24).map(r => ({ nama: r.nama, grup: r.grup, bintang: r.bintang, isi: r.isi, dibuat: r.dibuat })) }
   if (a === 'testiAdd') return testiAdd_(d)
+  if (a === 'botPing') return botPing_(req)   // dipanggil bot (pakai BOT_KEY)
+  if (a === 'botStatus') return botStatus_()  // publik: lencana status di website
   if (!tokOk_(req.token)) throw fail_('Sesi habis, silakan masuk lagi.', 'auth')
   if (a === 'list') return { ok: true, rows: readAll_(TB.sewa), keluar: readAll_(TB.keluar), ingat: readAll_(TB.ingat), testi: readAll_(TB.testi), settings: getSettings_() }
   const tb = TB[req.t || 'sewa']
@@ -172,4 +176,25 @@ function saveSettings_(d) {
   if (!x.soon || !x.expired) throw fail_('Kedua pesan wajib diisi.')
   props_().setProperty('SETTINGS', JSON.stringify(x))
   return { ok: true, settings: x }
+}
+
+/* ---------- Status bot (lencana di website) ----------
+   Bot kirim denyut -> disimpan di Script Properties (BOT_STATUS). Website membaca lewat aksi publik botStatus.
+   Denyut lebih tua dari PING_STALE_MS dianggap OFFLINE (panel mati paksa / listrik mati tidak sempat lapor).
+   Balasan botPing memuat "cmds" (kosong): jalur ini disiapkan untuk perintah dari web ke bot nanti. */
+const PING_STALE_MS = 5 * 60 * 1000
+function botPing_(req) {
+  const want = props_().getProperty('BOT_KEY')
+  if (!want) throw fail_('BOT_KEY belum diatur di Script Properties.')
+  if (String(req.key || '') !== want) throw fail_('Kunci bot salah.')
+  const d = req.data || {}
+  const st = { online: d.online === true, since: Math.max(0, Number(d.since) || 0), ver: S(d.ver, 20), aktif: Math.max(0, Math.round(Number(d.aktif)) || 0), grup: Math.max(0, Math.round(Number(d.grup)) || 0), last: Date.now() }
+  props_().setProperty('BOT_STATUS', JSON.stringify(st))
+  return { ok: true, cmds: [] }
+}
+function botStatus_() {
+  let st = {}
+  try { st = JSON.parse(props_().getProperty('BOT_STATUS') || '{}') } catch (e) {}
+  const fresh = !!st.last && Date.now() - st.last < PING_STALE_MS, on = !!(st.online && fresh)
+  return { ok: true, online: on, since: on ? st.since || 0 : 0, last: st.last || 0, ver: st.ver || '', aktif: on ? st.aktif || 0 : 0 }
 }
