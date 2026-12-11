@@ -24,3 +24,4 @@ Pilihan paket & harga diambil dari `data.js`, jadi ikut berubah saat `sync.js` d
 
 - **Mode demo** (default): `API_URL` di `admin-config.js` kosong. Login `admin` / `admin123`, data tersimpan di browser saja.
 - **Sambung ke Google Sheets**: ikuti langkah di komentar atas `Code.gs`, lalu tempel URL Web App (`.../exec`) ke `API_URL`. Password disimpan di Script Properties Google, bukan di file website.
+- **Pantau Chat (Live)**: lewat URL Apps Script yang sama, **tanpa port / Cloudflare**. Bot (v3.9.7+, `MONITOR_MODE: 'relay'`) menyetor chat ke Apps Script, web membaca dari sana. Setelah ganti `Code.gs`, wajib **Deploy → New version**.

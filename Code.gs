@@ -9,6 +9,9 @@
  *
  * STATUS BOT: Script Properties > tambah BOT_KEY (sama dengan WEB_API_KEY di config.js bot). Bot mengirim denyut tiap ±2 menit.
  *
+ * PANTAU CHAT (LIVE) TANPA PORT: bot setor chat ke sini (aksi monSync), web admin membaca dari sini (monChats)
+ * dan menitip perintah (monCmd). Tidak perlu port, Cloudflare, atau domain. Cukup BOT_KEY di atas.
+ *
  * SATU AKUN UNTUK DUA OWNER: tiap login dapat token sendiri, jadi Owner A dan B bisa masuk bersamaan.
  * Token berlaku 30 hari (ditandatangani HMAC, tanpa disimpan di server). Mau paksa semua perangkat keluar?
  * Ubah Script Property SESSION_VER (misal jadi 2) atau ganti password.
@@ -53,7 +56,10 @@ function route_(req) {
   if (a === 'testiAdd') return testiAdd_(d)
   if (a === 'botPing') return botPing_(req)   // dipanggil bot (pakai BOT_KEY)
   if (a === 'botStatus') return botStatus_()  // publik: lencana status di website
+  if (a === 'monSync') return monSync_(req)   // dipanggil bot (pakai BOT_KEY): setor chat + ambil perintah
   if (!tokOk_(req.token)) throw fail_('Sesi habis, silakan masuk lagi.', 'auth')
+  if (a === 'monChats') return monChats_(d)   // admin web: baca chat
+  if (a === 'monCmd') return monCmd_(d)       // admin web: titip perintah ke bot
   if (a === 'list') return { ok: true, rows: readAll_(TB.sewa), keluar: readAll_(TB.keluar), ingat: readAll_(TB.ingat), testi: readAll_(TB.testi), settings: getSettings_() }
   const tb = TB[req.t || 'sewa']
   if (!tb) throw fail_('Tabel tidak dikenal.')
@@ -197,4 +203,71 @@ function botStatus_() {
   try { st = JSON.parse(props_().getProperty('BOT_STATUS') || '{}') } catch (e) {}
   const fresh = !!st.last && Date.now() - st.last < PING_STALE_MS, on = !!(st.online && fresh)
   return { ok: true, online: on, since: on ? st.since || 0 : 0, last: st.last || 0, ver: st.ver || '', aktif: on ? st.aktif || 0 : 0 }
+}
+
+/* ---------- Pantau Chat (Live) lewat Apps Script — tanpa port ----------
+   Data chat (gzip+base64 dari bot) disimpan di CacheService dalam potongan 90 KB.
+   Antrean perintah & hasilnya juga di cache. Semua sementara (maks 6 jam), bot selalu setor ulang. */
+const MON_TTL = 21600, MON_CHUNK = 90000, MON_CMD_MAX_MS = 3 * 60 * 1000
+function monCache_() { return CacheService.getScriptCache() }
+function monJson_(k, def) { try { const v = monCache_().get(k); return v ? JSON.parse(v) : def } catch (e) { return def } }
+
+function monSync_(req) {
+  const want = props_().getProperty('BOT_KEY')
+  if (!want) throw fail_('BOT_KEY belum diatur di Script Properties.')
+  if (String(req.key || '') !== want) throw fail_('Kunci bot salah.')
+  const d = req.data || {}, c = monCache_(), now = Date.now()
+  const lock = LockService.getScriptLock(); lock.waitLock(15000)
+  try {
+    // 1) simpan chat kiriman bot
+    if (d.z) {
+      const z = String(d.z), parts = {}, n = Math.ceil(z.length / MON_CHUNK)
+      if (n > 20) throw fail_('Data chat terlalu besar.')
+      for (let i = 0; i < n; i++) parts['mon_z' + i] = z.slice(i * MON_CHUNK, (i + 1) * MON_CHUNK)
+      c.putAll(parts, MON_TTL)
+      c.put('mon_meta', JSON.stringify({ ver: Number(d.ver) || 0, n: n, t: now }), MON_TTL)
+    }
+    // 2) catat hasil perintah sebelumnya
+    let res = monJson_('mon_res', [])
+    ;(Array.isArray(d.done) ? d.done : []).forEach(x => res.push({ id: S(x.id, 40), ok: !!x.ok, error: S(x.error, 300), t: now }))
+    // 3) ambil antrean perintah; yang terlalu lama (bot sempat mati) dibatalkan
+    const q = monJson_('mon_q', []), cmds = []
+    q.forEach(x => { if (now - x.t > MON_CMD_MAX_MS) res.push({ id: x.id, ok: false, error: 'Bot tidak mengambil perintah dalam 3 menit (bot mati / belum update?).', t: now }); else cmds.push(x) })
+    res = res.filter(x => now - x.t < 10 * 60000).slice(-50)
+    c.put('mon_res', JSON.stringify(res), MON_TTL)
+    c.remove('mon_q')
+    c.put('mon_seen', JSON.stringify({ t: now, online: d.online === true }), MON_TTL)
+    return { ok: true, watch: !!c.get('mon_watch'), need: !c.get('mon_meta'), cmds: cmds }
+  } finally { lock.releaseLock() }
+}
+
+function monChats_(d) {
+  const c = monCache_()
+  c.put('mon_watch', '1', 30) // tanda admin sedang melihat -> bot setor lebih cepat
+  const meta = monJson_('mon_meta', null), seen = monJson_('mon_seen', null), res = monJson_('mon_res', [])
+  const out = { ok: true, ver: meta ? meta.ver : 0, t: meta ? meta.t : 0, now: Date.now(), seen: seen ? seen.t : 0, waOnline: !!(seen && seen.online), res: res }
+  if (!meta || Number(d.ver) === meta.ver) { out.same = !!meta; return out }
+  const keys = []; for (let i = 0; i < meta.n; i++) keys.push('mon_z' + i)
+  const got = c.getAll(keys), z = keys.map(k => got[k] || '')
+  if (z.some(x => !x)) { c.remove('mon_meta'); out.ver = 0; out.same = false; return out } // potongan hilang -> bot diminta setor ulang
+  out.z = z.join('')
+  return out
+}
+
+function monCmd_(d) {
+  const type = ['send', 'clear', 'leave'].indexOf(d.type) >= 0 ? d.type : ''
+  const jid = S(d.jid, 80), text = String(d.text == null ? '' : d.text).trim().slice(0, 4000)
+  if (!type) throw fail_('Perintah tidak dikenal.')
+  if (!/@(g\.us|s\.whatsapp\.net|lid)$/.test(jid)) throw fail_('jid tidak valid.')
+  if (type === 'send' && !text) throw fail_('Pesan kosong.')
+  const c = monCache_(), lock = LockService.getScriptLock(); lock.waitLock(15000)
+  try {
+    const q = monJson_('mon_q', [])
+    if (q.length >= 30) throw fail_('Antrean perintah penuh, tunggu bot memproses dulu.')
+    const id = Utilities.getUuid().slice(0, 12)
+    q.push({ id: id, type: type, jid: jid, text: text, t: Date.now() })
+    c.put('mon_q', JSON.stringify(q), MON_TTL)
+    c.put('mon_watch', '1', 30)
+    return { ok: true, id: id }
+  } finally { lock.releaseLock() }
 }

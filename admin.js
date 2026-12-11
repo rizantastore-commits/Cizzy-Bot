@@ -385,9 +385,15 @@ wire('irows', () => ingat, openI, r => ask('Hapus pengingat?', r.nama + ' akan d
 
 
 /* ---------- PANTAU CHAT LIVE (CLONE WA WEB) ---------- */
-const MON_URL = String((window.ADMIN_CONFIG || {}).BOT_MONITOR_URL || '').replace(/\/+$/, '')
-const MON_KEY = String((window.ADMIN_CONFIG || {}).BOT_MONITOR_KEY || '').trim()
-let waChats = [], waActiveJid = '', waFilter = 'all', waPollTimer = null, waOnline = false
+/* Tanpa port: bot setor chat ke Google Apps Script, web membaca dari sana (aksi monChats / monCmd). */
+let waChats = [], waActiveJid = '', waFilter = 'all', waPollTimer = null, waOnline = false, waVer = 0, waBusy = false
+const waPending = new Map() // id perintah -> { type, jid, text, ts }
+const agoTxt = ms => ms < 60000 ? Math.max(1, Math.round(ms / 1000)) + ' detik' : ms < 3600000 ? Math.round(ms / 60000) + ' menit' : Math.round(ms / 3600000) + ' jam'
+async function unzip64(b64) {
+  const bin = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0))
+  const stream = new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))
+  return JSON.parse(await new Response(stream).text())
+}
 
 const fmtClock = ts => {
   if (!ts) return ''
@@ -458,7 +464,7 @@ function seedDemoChats() {
 }
 
 async function monFetch(path, body) {
-  if (DEMO || !MON_URL) {
+  if (DEMO) {
     if (!waChats.length) waChats = seedDemoChats()
     if (path === '/send' && body) {
       const c = waChats.find(x => x.jid === body.jid)
@@ -481,48 +487,63 @@ async function monFetch(path, body) {
     }
     return { ok: true, demo: true, chats: waChats }
   }
-  const ctl = new AbortController()
-  const to = setTimeout(() => ctl.abort(), 8000)
-  try {
-    const r = await fetch(MON_URL + path, {
-      method: body ? 'POST' : 'GET',
-      headers: { 'Content-Type': 'application/json', 'x-api-key': MON_KEY },
-      body: body ? JSON.stringify(body) : undefined,
-      signal: ctl.signal
-    })
-    const j = await r.json()
-    if (!j.ok) throw new Error(j.error || 'Gagal memuat monitor bot')
-    return j
-  } finally { clearTimeout(to) }
+  // mode asli: perintah dititip ke Apps Script, bot mengambilnya dalam beberapa detik
+  const type = path === '/send' ? 'send' : path === '/clear-spam' ? 'clear' : path === '/leave' ? 'leave' : ''
+  if (!type) throw new Error('Aksi tidak dikenal')
+  const j = await api('monCmd', { type, jid: body.jid, text: body.text || '' })
+  waPending.set(j.id, { type, jid: body.jid, text: body.text || '', ts: Date.now() })
+  return j
 }
 
 async function syncWa(quiet) {
-  try {
+  if (DEMO) {
     const j = await monFetch('/chats')
-    waChats = Array.isArray(j.chats) ? j.chats : []
-    waOnline = !j.demo
-    $('wa-dot').className = 'wa-dot ' + (j.demo ? '' : 'on')
-    $('wa-conn-txt').textContent = j.demo
-      ? 'Mode Demo (simulasi 50 chat/GC)'
-      : 'Terhubung · ' + waChats.filter(c => c.isGroup).length + ' GC, ' + waChats.filter(c => !c.isGroup).length + ' PC'
+    waChats = j.chats
+    $('wa-dot').className = 'wa-dot'
+    $('wa-conn-txt').textContent = 'Mode Demo (simulasi chat/GC)'
+    drawWa(); if (!quiet) say('Chat diperbarui')
+    return
+  }
+  if (waBusy) return
+  waBusy = true
+  try {
+    const j = await api('monChats', { ver: waVer })
+    if (j.z) { const d = await unzip64(j.z); waChats = Array.isArray(d.chats) ? d.chats : []; waVer = j.ver }
+    else if (!j.ver) waVer = 0
+    // hasil perintah yang tadi dititip
+    for (const r of j.res || []) {
+      const p = waPending.get(r.id); if (!p) continue
+      waPending.delete(r.id)
+      if (!r.ok) say('Gagal: ' + (r.error || 'bot menolak perintah'))
+      else if (p.type === 'leave') say('Bot sudah keluar dari grup')
+    }
+    for (const [id, p] of waPending) if (Date.now() - p.ts > 4 * 60000) { waPending.delete(id); say('Perintah tidak diproses bot (bot mati?)') }
+    const lama = j.seen ? j.now - j.seen : Infinity
+    waOnline = lama < 75000
+    let txt, dot
+    if (!j.seen) { txt = 'Menunggu bot… (bot belum pernah setor. Sudah update bot & deploy Code.gs versi baru?)'; dot = 'off' }
+    else if (!waOnline) { txt = 'Bot tidak menghubungi web sejak ' + agoTxt(lama) + ' lalu (panel mati / bot error?)'; dot = 'off' }
+    else if (!j.waOnline) { txt = 'Bot hidup, tapi WhatsApp sedang terputus'; dot = 'off' }
+    else if (!waVer) { txt = 'Bot tersambung, menunggu kiriman chat pertama…'; dot = 'on' }
+    else { txt = 'Terhubung · ' + waChats.filter(c => c.isGroup).length + ' GC, ' + waChats.filter(c => !c.isGroup).length + ' PC'; dot = 'on' }
+    $('wa-dot').className = 'wa-dot ' + dot
+    $('wa-conn-txt').textContent = txt
+    $('wa-conn-txt').title = txt
     drawWa()
     if (!quiet) say('Chat diperbarui')
   } catch (e) {
     waOnline = false
     $('wa-dot').className = 'wa-dot off'
-    const mixed = location.protocol === 'https:' && MON_URL.startsWith('http://')
-    $('wa-conn-txt').textContent = mixed
-      ? 'Terblokir HTTPS → HTTP (pakai Cloudflare Tunnel / akses via HTTP)'
-      : 'Bot offline / port 1912 belum aktif'
-    drawWa()
-    if (!quiet) say(e.message)
-  }
+    $('wa-conn-txt').textContent = e.message || 'Gagal memuat chat'
+    console.warn('[Pantau Chat]', e)
+    if (!quiet) say(e.message || 'Gagal memuat chat')
+  } finally { waBusy = false }
 }
 
 function startWaPoll() {
   syncWa(true)
   clearInterval(waPollTimer)
-  waPollTimer = setInterval(() => { if (tab === 'chat' && !document.hidden) syncWa(true) }, 3500)
+  waPollTimer = setInterval(() => { if (tab === 'chat' && !document.hidden) syncWa(true) }, 3000)
 }
 function stopWaPoll() {
   clearInterval(waPollTimer)
@@ -596,7 +617,7 @@ function drawWa() {
   const box = $('wa-msgs')
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 90
   let lastDay = ''
-  const msgs = active.messages || []
+  const msgs = (active.messages || []).concat([...waPending.values()].filter(p => p.type === 'send' && p.jid === active.jid).map(p => ({ ts: p.ts, fromMe: true, text: p.text, wait: true })))
   box.innerHTML = msgs.length ? msgs.map(m => {
     const day = fmtDay(m.ts)
     const dayHtml = day !== lastDay ? '<div class="wa-day">' + esc(day) + '</div>' : ''
@@ -606,7 +627,7 @@ function drawWa() {
     return dayHtml + '<div class="' + cls + '">' +
       '<div class="wa-b-sender"><span>' + esc(senderLabel) + '</span>' + (m.spam ? '<span class="wa-b-spam-pill">⚠️ ' + esc(m.spamReason || 'SPAM') + '</span>' : '') + '</div>' +
       '<div class="wa-b-text">' + esc(m.text || '') + '</div>' +
-      '<div class="wa-b-meta"><span>' + fmtClock(m.ts) + '</span></div>' +
+      '<div class="wa-b-meta"><span>' + (m.wait ? '⏳ menunggu bot… ' : '') + fmtClock(m.ts) + '</span></div>' +
     '</div>'
   }).join('') : '<div class="wa-day">Belum ada riwayat chat (maksimal 50 pesan terakhir disimpan otomatis)</div>'
 
@@ -637,7 +658,8 @@ $('wa-send-form').onsubmit = async e => {
     try {
       await monFetch('/send', { jid: waActiveJid, text: txt })
       inp.value = ''
-      await syncWa(true)
+      drawWa()
+      setTimeout(() => syncWa(true), 1500)
       const box = $('wa-msgs'); box.scrollTop = box.scrollHeight
     } catch (err) { say(err.message) }
   })
@@ -647,7 +669,9 @@ $('wa-clear-spam').onclick = async () => {
   if (!waActiveJid) return
   try {
     await monFetch('/clear-spam', { jid: waActiveJid })
-    await syncWa(true)
+    const c = waChats.find(x => x.jid === waActiveJid)
+    if (c) { c.spamCount = 0; (c.messages || []).forEach(m => { m.spam = false }) }
+    drawWa()
     say('Status spam dibersihkan')
   } catch (err) { say(err.message) }
 }
@@ -657,8 +681,8 @@ $('wa-leave').onclick = () => {
   ask('Keluar dari grup ini?', 'Bot akan langsung keluar dari grup "' + (active.name || active.jid) + '".', 'Keluar GC', async () => {
     await monFetch('/leave', { jid: active.jid })
     waActiveJid = ''
-    await syncWa(true)
-    say('Perintah keluar grup dikirim')
+    drawWa()
+    say('Perintah dikirim, bot keluar dalam beberapa detik')
   })
 }
 
