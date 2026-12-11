@@ -84,7 +84,7 @@ function demo(action, d, t = 'sewa') {
 /* ---------- login / logout ---------- */
 const showLogin = () => { $('app').hidden = true; $('login').hidden = false }
 function logout(expired) {
-  token = ''; store.del('cz_tok'); rows = []; keluar = []; ingat = []; testi = []; showLogin()
+  stopWaPoll(); token = ''; store.del('cz_tok'); rows = []; keluar = []; ingat = []; testi = []; showLogin()
   if (expired) { const e = $('lerr'); e.textContent = 'Sesi habis, silakan masuk lagi.'; e.hidden = false }
 }
 $('ldemo').hidden = !DEMO
@@ -284,8 +284,8 @@ function drawKas() {
       .map(s => '<div class="stat ' + s[0] + '"><span>' + s[1] + '</span><b>' + s[2] + '</b><small>' + s[3] + '</small></div>').join('')
 }
 $('st').onchange = e => { if (e.target.id === 'bsel') { bln = e.target.value; draw() } }
-function drawTabs() { document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === tab)); ['sewa', 'keluar', 'ingat', 'testi'].forEach(t => $('p-' + t).hidden = t !== tab) }
-$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; draw() } }
+function drawTabs() { document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === tab)); ['sewa', 'keluar', 'ingat', 'testi', 'chat'].forEach(t => $('p-' + t).hidden = t !== tab) }
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; draw(); if (tab === 'chat') startWaPoll(); else stopWaPoll() } }
 
 function drawKeluar() {
   const l = keluar.filter(k => bln === 'semua' || bulan(k.tanggal) === bln).sort((a, b) => b.tanggal.localeCompare(a.tanggal)), by = {}
@@ -382,6 +382,285 @@ function renew(r) {
   })
 }
 wire('irows', () => ingat, openI, r => ask('Hapus pengingat?', r.nama + ' akan dihapus.', 'Hapus', async () => { await api('delete', { id: r.id }, 'ingat'); ingat = ingat.filter(x => x.id !== r.id); draw(); say('Pengingat dihapus') }), renew)
+
+
+/* ---------- PANTAU CHAT LIVE (CLONE WA WEB) ---------- */
+const MON_URL = String((window.ADMIN_CONFIG || {}).BOT_MONITOR_URL || '').replace(/\/+$/, '')
+const MON_KEY = String((window.ADMIN_CONFIG || {}).BOT_MONITOR_KEY || '').trim()
+let waChats = [], waActiveJid = '', waFilter = 'all', waPollTimer = null, waOnline = false
+
+const fmtClock = ts => {
+  if (!ts) return ''
+  const d = new Date(ts)
+  return pad(d.getHours()) + ':' + pad(d.getMinutes())
+}
+const fmtDay = ts => {
+  if (!ts) return ''
+  const d = new Date(ts), now = new Date()
+  if (iso(d) === iso(now)) return 'Hari ini'
+  if (iso(d) === addDays(iso(now), -1)) return 'Kemarin'
+  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+const initials = name => String(name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'
+
+function matchSewa(chat) {
+  if (!chat) return null
+  if (chat.isGroup) {
+    const nm = String(chat.name || '').toLowerCase().trim()
+    return rows.find(r => r.grup && (r.grup.toLowerCase().trim() === nm || nm.includes(r.grup.toLowerCase().trim()) || r.grup.toLowerCase().trim().includes(nm))) || null
+  }
+  const num = digits(chat.jid)
+  return rows.find(r => r.nomor && num && (r.nomor === num || r.nomor.endsWith(num.slice(-9)))) || null
+}
+
+function seedDemoChats() {
+  const now = Date.now()
+  return [
+    {
+      jid: '120363000111222@g.us',
+      name: 'Rina Store Official',
+      isGroup: true,
+      participantsCount: 142,
+      spamCount: 0,
+      lastTs: now - 45000,
+      messages: [
+        { id: 'm1', ts: now - 300000, sender: '628129998887', senderName: 'Dinda', fromMe: false, text: '.list', spam: false },
+        { id: 'm2', ts: now - 298000, sender: 'bot', senderName: BOTNAME, fromMe: true, text: '📋 *DAFTAR PRODUK RINA STORE*\n1. Netflix 1P1U - Rp 25.000\n2. Spotify Famplan - Rp 15.000', spam: false },
+        { id: 'm3', ts: now - 45000, sender: '628129998887', senderName: 'Dinda', fromMe: false, text: '.order Netflix 1', spam: false }
+      ]
+    },
+    {
+      jid: '120363000999888@g.us',
+      name: 'Budi Premium Apps',
+      isGroup: true,
+      participantsCount: 89,
+      spamCount: 1,
+      lastTs: now - 15000,
+      messages: [
+        { id: 'm4', ts: now - 120000, sender: '628561112223', senderName: 'Unknown Member', fromMe: false, text: 'Join grup mabar gratis https://chat.whatsapp.com/AbCdEfGhIjKlMn', spam: true, spamReason: 'Link grup WA' },
+        { id: 'm5', ts: now - 119000, sender: 'bot', senderName: BOTNAME, fromMe: true, text: '⚠️ Link grup terdeteksi! Pesan dihapus otomatis oleh Anti-Link.', spam: false },
+        { id: 'm6', ts: now - 15000, sender: '6285711112222', senderName: 'Budi (Owner GC)', fromMe: false, text: 'Mantap bot langsung kick link', spam: false }
+      ]
+    },
+    {
+      jid: '6282233344455@s.whatsapp.net',
+      name: 'Sari Game',
+      isGroup: false,
+      participantsCount: 2,
+      spamCount: 0,
+      lastTs: now - 600000,
+      messages: [
+        { id: 'm7', ts: now - 620000, sender: '6282233344455', senderName: 'Sari Game', fromMe: false, text: 'Kak cara aktifin fitur antilink di grup gimana ya?', spam: false },
+        { id: 'm8', ts: now - 600000, sender: 'bot', senderName: BOTNAME, fromMe: true, text: 'Halo kak! Ketik *.antilink on* di dalam grup (pastikan bot sudah jadi admin grup ya).', spam: false }
+      ]
+    }
+  ]
+}
+
+async function monFetch(path, body) {
+  if (DEMO || !MON_URL) {
+    if (!waChats.length) waChats = seedDemoChats()
+    if (path === '/send' && body) {
+      const c = waChats.find(x => x.jid === body.jid)
+      if (c) {
+        c.messages.push({ id: 's' + Date.now(), ts: Date.now(), sender: 'bot', senderName: BOTNAME, fromMe: true, text: body.text, spam: false })
+        if (c.messages.length > 50) c.messages = c.messages.slice(-50)
+        c.lastTs = Date.now()
+      }
+      return { ok: true }
+    }
+    if (path === '/clear-spam' && body) {
+      const c = waChats.find(x => x.jid === body.jid)
+      if (c) { c.spamCount = 0; c.messages.forEach(m => m.spam = false) }
+      return { ok: true }
+    }
+    if (path === '/leave' && body) {
+      waChats = waChats.filter(x => x.jid !== body.jid)
+      if (waActiveJid === body.jid) waActiveJid = ''
+      return { ok: true }
+    }
+    return { ok: true, demo: true, chats: waChats }
+  }
+  const ctl = new AbortController()
+  const to = setTimeout(() => ctl.abort(), 8000)
+  try {
+    const r = await fetch(MON_URL + path, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': MON_KEY },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: ctl.signal
+    })
+    const j = await r.json()
+    if (!j.ok) throw new Error(j.error || 'Gagal memuat monitor bot')
+    return j
+  } finally { clearTimeout(to) }
+}
+
+async function syncWa(quiet) {
+  try {
+    const j = await monFetch('/chats')
+    waChats = Array.isArray(j.chats) ? j.chats : []
+    waOnline = !j.demo
+    $('wa-dot').className = 'wa-dot ' + (j.demo ? '' : 'on')
+    $('wa-conn-txt').textContent = j.demo
+      ? 'Mode Demo (simulasi 50 chat/GC)'
+      : 'Terhubung · ' + waChats.filter(c => c.isGroup).length + ' GC, ' + waChats.filter(c => !c.isGroup).length + ' PC'
+    drawWa()
+    if (!quiet) say('Chat diperbarui')
+  } catch (e) {
+    waOnline = false
+    $('wa-dot').className = 'wa-dot off'
+    const mixed = location.protocol === 'https:' && MON_URL.startsWith('http://')
+    $('wa-conn-txt').textContent = mixed
+      ? 'Terblokir HTTPS → HTTP (pakai Cloudflare Tunnel / akses via HTTP)'
+      : 'Bot offline / port 1912 belum aktif'
+    drawWa()
+    if (!quiet) say(e.message)
+  }
+}
+
+function startWaPoll() {
+  syncWa(true)
+  clearInterval(waPollTimer)
+  waPollTimer = setInterval(() => { if (tab === 'chat' && !document.hidden) syncWa(true) }, 3500)
+}
+function stopWaPoll() {
+  clearInterval(waPollTimer)
+  waPollTimer = null
+}
+
+function drawWa() {
+  const spamTotal = waChats.reduce((n, c) => n + (c.spamCount || 0), 0)
+  $('tb-c').hidden = !spamTotal
+  $('tb-c').textContent = spamTotal
+
+  const q = $('wa-q').value.trim().toLowerCase()
+  const list = [...waChats]
+    .sort((a, b) => (b.lastTs || 0) - (a.lastTs || 0))
+    .filter(c => {
+      if (waFilter === 'gc' && !c.isGroup) return false
+      if (waFilter === 'pc' && c.isGroup) return false
+      if (waFilter === 'spam' && !(c.spamCount > 0)) return false
+      if (!q) return true
+      const sw = matchSewa(c)
+      const hay = [c.name, c.jid, sw ? sw.nama : '', sw ? sw.grup : ''].join(' ').toLowerCase()
+      return hay.includes(q)
+    })
+
+  $('wa-list').innerHTML = list.length ? list.map(c => {
+    const sw = matchSewa(c), st = sw ? stat(sw) : null
+    const last = (c.messages && c.messages[c.messages.length - 1]) || null
+    const act = c.jid === waActiveJid ? ' act' : ''
+    const spm = c.spamCount > 0 ? ' spam' : ''
+    const preview = last ? (last.fromMe ? 'Anda: ' : (c.isGroup && last.senderName ? last.senderName + ': ' : '')) + last.text : 'Belum ada pesan terekam'
+    return '<button type="button" class="wa-item' + act + spm + '" data-jid="' + esc(c.jid) + '">' +
+      '<div class="wa-av' + (c.isGroup ? '' : ' pc') + '">' + esc(initials(c.name)) + '</div>' +
+      '<div class="wa-it-body">' +
+        '<div class="wa-it-top"><span class="wa-it-name">' + esc(c.name || c.jid) + '</span><span class="wa-it-time">' + fmtClock(c.lastTs) + '</span></div>' +
+        '<div class="wa-it-sub">' +
+          '<span class="wa-tag">' + (c.isGroup ? 'GC' : 'PC') + '</span>' +
+          (sw ? '<span class="wa-tag ' + (st.k === 'expired' ? 'exp' : 'sewa') + '">' + esc(sw.nama) + ' · ' + esc(st.t) + '</span>' : '') +
+          (c.spamCount > 0 ? '<span class="wa-tag spam">⚠️ ' + c.spamCount + ' SPAM</span>' : '') +
+        '</div>' +
+        '<div class="wa-it-last">' + esc(preview) + '</div>' +
+      '</div></button>'
+  }).join('') : '<p class="empty" style="padding:1.5rem 1rem;font-size:.86rem">Tidak ada obrolan yang cocok.</p>'
+
+  const active = waChats.find(c => c.jid === waActiveJid)
+  if (!active) {
+    $('wa-none').hidden = false
+    $('wa-room').hidden = true
+    $('wa-shell').classList.remove('in-room')
+    return
+  }
+
+  $('wa-none').hidden = true
+  $('wa-room').hidden = false
+  $('wa-shell').classList.add('in-room')
+
+  const sw = matchSewa(active), st = sw ? stat(sw) : null
+  $('wa-h-av').textContent = initials(active.name)
+  $('wa-h-av').className = 'wa-av' + (active.isGroup ? '' : ' pc')
+  $('wa-h-name').textContent = active.name || active.jid
+  if (sw) {
+    $('wa-h-sewa').hidden = false
+    $('wa-h-sewa').className = 'bd ' + st.k
+    $('wa-h-sewa').textContent = 'Penyewa: ' + sw.nama + ' (' + st.t + ')'
+  } else {
+    $('wa-h-sewa').hidden = true
+  }
+  $('wa-h-sub').textContent = (active.isGroup ? 'Grup · ' + (active.participantsCount || '?') + ' member · ' : 'Chat Pribadi · ') + active.jid
+  $('wa-clear-spam').hidden = !(active.spamCount > 0)
+  $('wa-leave').hidden = !active.isGroup
+
+  const box = $('wa-msgs')
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 90
+  let lastDay = ''
+  const msgs = active.messages || []
+  box.innerHTML = msgs.length ? msgs.map(m => {
+    const day = fmtDay(m.ts)
+    const dayHtml = day !== lastDay ? '<div class="wa-day">' + esc(day) + '</div>' : ''
+    lastDay = day
+    const cls = 'wa-b' + (m.fromMe ? ' me' : '') + (m.spam ? ' spam' : '')
+    const senderLabel = m.fromMe ? BOTNAME : (m.senderName || digits(m.sender) || 'User')
+    return dayHtml + '<div class="' + cls + '">' +
+      '<div class="wa-b-sender"><span>' + esc(senderLabel) + '</span>' + (m.spam ? '<span class="wa-b-spam-pill">⚠️ ' + esc(m.spamReason || 'SPAM') + '</span>' : '') + '</div>' +
+      '<div class="wa-b-text">' + esc(m.text || '') + '</div>' +
+      '<div class="wa-b-meta"><span>' + fmtClock(m.ts) + '</span></div>' +
+    '</div>'
+  }).join('') : '<div class="wa-day">Belum ada riwayat chat (maksimal 50 pesan terakhir disimpan otomatis)</div>'
+
+  if (atBottom) box.scrollTop = box.scrollHeight
+}
+
+$('wa-fl').onclick = e => {
+  const b = e.target.closest('button[data-wf]'); if (!b) return
+  waFilter = b.dataset.wf
+  $('wa-fl').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.wf === waFilter))
+  drawWa()
+}
+$('wa-q').oninput = drawWa
+$('wa-sync').onclick = () => syncWa(false)
+$('wa-list').onclick = e => {
+  const it = e.target.closest('.wa-item'); if (!it) return
+  waActiveJid = it.dataset.jid
+  drawWa()
+  const box = $('wa-msgs'); box.scrollTop = box.scrollHeight
+}
+$('wa-back').onclick = () => { waActiveJid = ''; drawWa() }
+
+$('wa-send-form').onsubmit = async e => {
+  e.preventDefault()
+  const inp = $('wa-input'), txt = inp.value.trim()
+  if (!txt || !waActiveJid) return
+  await busy($('wa-send-btn'), 'Mengirim…', async () => {
+    try {
+      await monFetch('/send', { jid: waActiveJid, text: txt })
+      inp.value = ''
+      await syncWa(true)
+      const box = $('wa-msgs'); box.scrollTop = box.scrollHeight
+    } catch (err) { say(err.message) }
+  })
+}
+
+$('wa-clear-spam').onclick = async () => {
+  if (!waActiveJid) return
+  try {
+    await monFetch('/clear-spam', { jid: waActiveJid })
+    await syncWa(true)
+    say('Status spam dibersihkan')
+  } catch (err) { say(err.message) }
+}
+
+$('wa-leave').onclick = () => {
+  const active = waChats.find(c => c.jid === waActiveJid); if (!active) return
+  ask('Keluar dari grup ini?', 'Bot akan langsung keluar dari grup "' + (active.name || active.jid) + '".', 'Keluar GC', async () => {
+    await monFetch('/leave', { jid: active.jid })
+    waActiveJid = ''
+    await syncWa(true)
+    say('Perintah keluar grup dikirim')
+  })
+}
 
 /* ---------- mulai ---------- */
 $('lw').value = WHO()

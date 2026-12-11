@@ -45,7 +45,7 @@
     <div class="banner" id="demoBan" hidden>Mode demo: data hanya ada di browser ini. Sambungkan ke Google Sheets lewat <code>admin-config.js</code>.</div>
     <div class="banner due" id="dueBan" hidden></div>
     <div class="stats" id="st"></div>
-    <nav class="tabs" id="tabs" aria-label="Menu admin"><button type="button" data-t="sewa" aria-pressed="true">Data sewa</button><button type="button" data-t="keluar" aria-pressed="false">Pengeluaran</button><button type="button" data-t="ingat" aria-pressed="false">Pengingat panel<b id="tb-i" hidden></b></button><button type="button" data-t="testi" aria-pressed="false">Testimoni<b id="tb-t" hidden></b></button></nav>
+    <nav class="tabs" id="tabs" aria-label="Menu admin"><button type="button" data-t="sewa" aria-pressed="true">Data sewa</button><button type="button" data-t="keluar" aria-pressed="false">Pengeluaran</button><button type="button" data-t="ingat" aria-pressed="false">Pengingat panel<b id="tb-i" hidden></b></button><button type="button" data-t="testi" aria-pressed="false">Testimoni<b id="tb-t" hidden></b></button><button type="button" data-t="chat" aria-pressed="false">Pantau Chat (Live)<b id="tb-c" hidden></b></button></nav>
 
     <section id="p-sewa">
     <div class="toolbar">
@@ -85,6 +85,67 @@
       <div class="tw"><table><thead><tr><th>Pengirim</th><th>Testimoni</th><th>Status</th><th><span class="sr">Aksi</span></th></tr></thead><tbody id="trows"></tbody></table></div>
       <p class="empty" id="tempty" hidden>Belum ada testimoni masuk.</p>
     </section>
+    <section id="p-chat" hidden>
+      <div class="wa-shell" id="wa-shell">
+        <aside class="wa-side">
+          <div class="wa-side-top">
+            <div class="wa-me">
+              <div class="wa-av bot">CB</div>
+              <div class="wa-me-info">
+                <b class="nm">Cizzy Bot</b>
+                <small id="wa-conn-txt">Menghubungkan ke server bot…</small>
+              </div>
+              <span class="wa-dot" id="wa-dot" title="Status koneksi server monitor"></span>
+              <button type="button" class="wa-ibtn" id="wa-sync" title="Muat ulang chat sekarang" aria-label="Muat ulang chat">
+                <svg class="i" viewBox="0 0 24 24"><use href="#i-refresh"/></svg>
+              </button>
+            </div>
+            <input id="wa-q" type="search" placeholder="Cari nama grup, penyewa, atau nomor…" aria-label="Cari obrolan">
+            <div class="wa-filters" id="wa-fl" role="group" aria-label="Filter obrolan">
+              <button type="button" data-wf="all" aria-pressed="true">Semua</button>
+              <button type="button" data-wf="gc" aria-pressed="false">Grup (GC)</button>
+              <button type="button" data-wf="pc" aria-pressed="false">Pribadi</button>
+              <button type="button" data-wf="spam" aria-pressed="false">⚠️ Spam</button>
+            </div>
+          </div>
+          <div class="wa-list" id="wa-list" role="listbox" aria-label="Daftar obrolan"></div>
+        </aside>
+
+        <div class="wa-main" id="wa-main">
+          <div class="wa-empty-state" id="wa-none">
+            <div class="wa-empty-ico">💬</div>
+            <h3>Pantau Aktivitas Grup &amp; Chat Pribadi</h3>
+            <p class="mut">Pilih grup atau chat pribadi di sebelah kiri untuk melihat 50 pesan terakhir, status sewa, deteksi spam, atau membalas pesan langsung atas nama bot.</p>
+          </div>
+
+          <div class="wa-room" id="wa-room" hidden>
+            <header class="wa-head">
+              <button type="button" class="wa-back" id="wa-back" aria-label="Kembali ke daftar chat">←</button>
+              <div class="wa-av" id="wa-h-av">GC</div>
+              <div class="wa-h-info">
+                <div class="wa-h-title">
+                  <b id="wa-h-name">Nama Grup</b>
+                  <span class="bd" id="wa-h-sewa" hidden></span>
+                </div>
+                <small id="wa-h-sub">ID Grup · Member</small>
+              </div>
+              <div class="wa-h-acts">
+                <button type="button" class="btn ghost sm" id="wa-clear-spam" hidden>Tandai Aman</button>
+                <button type="button" class="btn danger sm" id="wa-leave" hidden>Keluar GC</button>
+              </div>
+            </header>
+
+            <div class="wa-msgs" id="wa-msgs"></div>
+
+            <form class="wa-foot" id="wa-send-form">
+              <input id="wa-input" type="text" placeholder="Ketik pesan balasan atas nama bot…" autocomplete="off" maxlength="2000">
+              <button type="submit" class="btn sm" id="wa-send-btn">Kirim</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
   </main>
 </div>
 
