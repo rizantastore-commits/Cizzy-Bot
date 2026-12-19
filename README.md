@@ -17,6 +17,15 @@ yang dibuat otomatis dari script bot. Setiap bot di-update (ganti harga, tambah 
 
 Catatan: harga yang diubah lewat chat (`.setharga`) tersimpan di `db.json`, bukan `config.js`, jadi web hanya membaca harga dari `config.js`.
 
+## Halaman panduan (`panduan.html`)
+Isi PDF panduan penyewa dipindah jadi halaman web: 13 bab, daftar isi yang ikut menggulir, pencarian (tekan `/`), tombol **Salin** di tiap perintah,
+checklist setting toko yang tersimpan di browser, dan pratinjau gaya list dari `THEMES`.
+
+- File: `panduan.html`, `panduan.css`, `panduan.js` (memakai `poly.css`, `style.css`, `alive.css`, `data.js`, `status.js` yang sama dengan beranda).
+- Harga sewa, nomor, kontak admin, versi bot, dan kata-kata bawaan transaksi dibaca dari `data.js`, jadi ikut berubah saat `sync.js` dijalankan.
+- Teks bab ada langsung di `panduan.html`. Ubah teksnya di sana kalau panduan berubah (perintah baru, harga bukan dari `data.js`, dll).
+- Kelas `g-*` didaftarkan di daftar resep lowpoly pada bagian atas `poly.css`.
+
 ## Admin data sewa (`admin.html`)
 Halaman login + dashboard untuk mencatat pelanggan sewa: nama, nomor WA, grup, paket/durasi, tanggal mulai & berakhir, nominal, metode & status bayar, catatan.
 Ada status otomatis (Aktif / Segera habis / Expired), tombol chat pengingat WhatsApp, perpanjang, edit, hapus, dan ekspor CSV.

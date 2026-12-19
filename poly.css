@@ -27,7 +27,8 @@
 .card,.phone,.msg,.dots,.av,.ini,.log>ul,.stat,.tw,.lcard,.banner,.demo,.err,.terr,.bd,.seg button,.chips button,
 .ax button,.ax a,.pw button,.prev,.mp,.wa-shell,.wa-b,.wa-tag,.banner .lnk,.tabs b,
 #q,#tdlg,#sewaDlg,dialog,#tdlg input,#tdlg textarea,#toast,.dock,.sn button,.sgrid>div,
-.toolbar input,.toolbar select,input,select,textarea,.tag,.more .btn{
+.toolbar input,.toolbar select,input,select,textarea,.tag,.more .btn,
+.g-card,.g-note,.g-step,.g-node,.g-q,.g-qk,.g-ic,.g-chat,.g-code,.g-chk,.g-toc,.g-ab,.g-hits,.g-how>div,.g-code button{
   --k:var(--bark);
   --bw:3px;
   --cs:10px;
@@ -63,6 +64,7 @@
 }
 /* ukuran sudut sesuai bobot elemen */
 .btn,.cmd button,.more .btn{--cs:9px}
+.g-code button{--cs:6px;--bw:2px;--slab:3px}
 .pill,.bs,.cats button,.themes button,.qk button,.sn button,.tag,.wa-tag,.bd,.tabs b,.banner .lnk,.pw button,.chips button,.ax button,.ax a,.seg button{--cs:6px;--bw:2px;--slab:3px}
 .fit .ic,.av,.ini{--cs:7px;--bw:2px;--slab:2px}
 .msg,.dots,.wa-b{--cs:7px;--bw:2px;--slab:3px}

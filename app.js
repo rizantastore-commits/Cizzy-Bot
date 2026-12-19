@@ -87,7 +87,7 @@ $('ctitle').textContent = total + ' perintah siap pakai'
 let cat = 'semua'
 const PAGE = 8, STEP = 12; let shown = PAGE
 const cats = $('cats'), box = $('cmds'), q = $('q')
-;[{ k: 'semua', nama: 'Semua' }, ...M].forEach(m => { const b = document.createElement('button'); b.textContent = m.k === 'semua' ? 'Semua' : (m.admin ? 'Admin ' : m.nama.charAt(0).toUpperCase() + m.nama.slice(1)) + (m.admin ? m.nama : ''); b.setAttribute('aria-pressed', m.k === 'semua'); b.onclick = () => { cat = m.k; shown = PAGE; cats.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); draw() }; cats.append(b) })
+;[{ k: 'semua', nama: 'Semua' }, ...M].forEach(m => { const b = document.createElement('button'); const lb = m.k === 'semua' ? 'Semua' : m.nama.replace(/^fun.*/, 'fun'); b.textContent = lb.charAt(0).toUpperCase() + lb.slice(1); if (m.admin) b.title = 'Perintah admin: ' + m.nama; b.setAttribute('aria-pressed', m.k === 'semua'); b.onclick = () => { cat = m.k; shown = PAGE; cats.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); draw() }; cats.append(b) })
 function draw() {
   const s = q.value.trim().toLowerCase(), hit = []
   M.filter(m => cat === 'semua' || m.k === cat).forEach(m => m.rows.forEach(r => { const d = cl(r[1]); if (!s || (r[0] + ' ' + d).toLowerCase().includes(s)) hit.push([r[0], d]) }))

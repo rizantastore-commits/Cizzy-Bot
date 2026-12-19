@@ -111,3 +111,44 @@ main>section>*:not(.pmesh):not(.fls),footer>*:not(.pmesh):not(.fls){position:rel
 }
 @media(max-width:560px){.top .bar{filter:none}}
 @media(prefers-reduced-motion:reduce){.logo-live,.lg-ant,.lg-ant i,.lg-sp,.lg-sh,.lg-lid,.chip,.fls i,.foot-logo{animation:none!important}}
+
+/* =====================================================================
+   RINGKAS: bar atas, chip kategori, dan dock dibuat lebih pendek
+   ===================================================================== */
+/* menu atas PC: lebih rapat */
+.top nav{gap:1.25rem}
+.top nav a{font-size:.88rem;white-space:nowrap}
+
+/* chip kategori: tidak lagi melebar keluar layar */
+.tools .cats{gap:.35rem}
+.tools .cats button{font-size:.82rem;min-height:34px;padding:.2rem .8rem}
+
+@media(max-width:900px){
+  /* HP: semua kategori kelihatan sekaligus, dibungkus rapi (tidak perlu geser) */
+  .tools .cats{flex-wrap:wrap;overflow:visible;margin-inline:0;padding:0}
+  .tools .cats{gap:.3rem}
+  .tools .cats button{flex:1 1 auto;font-size:.78rem;min-height:34px;padding:.2rem .45rem;letter-spacing:-.01em}
+  /* dock bawah lebih tipis, 5 menu */
+  body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+  .dock-w{bottom:calc(8px + env(safe-area-inset-bottom))}
+  .dock{padding:.25rem;gap:.15rem}
+  .dock a{min-height:46px;font-size:.66rem;gap:1px}
+  .dock .i{width:1.2rem;height:1.2rem}
+  #toast{bottom:calc(86px + env(safe-area-inset-bottom))}
+}
+@media(max-width:560px){
+  /* lencana status di header: kecil saja */
+  .bs{font-size:.72rem;padding:.22rem .55rem;gap:.4rem}
+}
+
+/* =====================================================================
+   TEKS DATAR: tanpa bayangan/garis tepi pada tulisan (logo tetap timbul)
+   ===================================================================== */
+*,*::before,*::after{text-shadow:none!important}
+.hero h1,.g-hero h1{color:var(--bark)}
+.g-quick .ttl{color:var(--bark)}
+
+/* bayangan wadah transparan ikut mengenai tulisan: pindahkan ke tombol saja */
+.top .bar,.top.solid .bar{filter:none}
+.top .bar .btn,.top .bar .bs{filter:drop-shadow(0 3px 0 rgba(42,18,8,.3))}
+.top.solid .bar .btn,.top.solid .bar .bs{filter:drop-shadow(0 3px 0 rgba(0,0,0,.4))}

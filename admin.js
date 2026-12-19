@@ -107,7 +107,7 @@ async function load(quiet) {
 }
 async function openApp() {
   $('login').hidden = true; $('app').hidden = false
-  $('mode').textContent = (DEMO ? 'Demo' : 'Google Sheets') + (WHO() ? ' · ' + WHO() : ''); $('demoBan').hidden = !DEMO
+  $('mode').textContent = (DEMO ? 'Demo' : 'Sheets') + (WHO() ? ' · ' + WHO() : ''); $('demoBan').hidden = !DEMO
   await load(true)
 }
 

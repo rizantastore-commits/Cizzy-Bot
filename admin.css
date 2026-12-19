@@ -348,3 +348,31 @@ label small,.mut{color:var(--mute)}
   }
   .ax button,.ax a{--bw:2px}
 }
+
+/* =====================================================================
+   RINGKAS: header & tab admin
+   ===================================================================== */
+.bar{gap:.7rem;min-height:60px}
+.acts{gap:.4rem;flex-wrap:nowrap}
+.acts .btn.sm{padding:0 .85rem;font-size:.86rem;white-space:nowrap}
+/* muat ulang & ekspor: ikon saja (nama muncul saat kursor di atasnya) */
+.acts .btn.ico span{display:none}
+.acts .btn.ico{padding:0;width:40px;justify-content:center}
+.tabs button{padding:.7rem .95rem}
+
+@media(max-width:820px){
+  .bar{flex-wrap:nowrap;min-height:56px;padding:.3rem 0;gap:.5rem}
+  .bar .logo{min-width:0}
+  .bar .logo small{display:none}
+  .acts{gap:.3rem}
+  .acts .btn,.acts .btn.sm{padding:0;width:38px;min-height:38px;justify-content:center}
+  .tabs{gap:0;justify-content:space-between}
+  .tabs button{flex:1 1 auto;padding:.6rem .5rem;font-size:.85rem;min-height:42px}
+  .tabs b{margin-left:.25rem;padding:.05rem .38rem}
+}
+@media(max-width:400px){
+  .bar .logo>b{display:none}
+}
+
+/* teks datar */
+*,*::before,*::after{text-shadow:none!important}
