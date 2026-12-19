@@ -1,0 +1,110 @@
+/* =====================================================================
+   CIZZY BOT — tema lowpoly kayu (mengikuti logo)
+   Dipakai bersama oleh index.html (style.css) dan admin.html (admin.css).
+   Resep utama: potongan sudut (chamfer) + garis tepi cokelat tua tebal +
+   permukaan kayu berfaset + "papan" tebal di sisi bawah, seperti huruf pada logo.
+   ===================================================================== */
+:root{
+  --bark:#3b1d0d;      /* garis tepi cokelat tua */
+  --bark-d:#2a1208;
+  --walnut:#4a2512;    /* latar gelap */
+  --walnut-2:#6b3a1d;
+  --wood:#e8a45c;      /* kayu oranye "Cizzy" */
+  --wood-d:#c9783a;
+  --wood-l:#f7cd94;    /* kayu terang "Bot" */
+  --cream:#fff1d9;
+  --sand:#f6d7a3;
+  --sky:#2b6fe8;       /* biru robot */
+  --sky-d:#1c55c4;
+  --sky-l:#9cc6ff;
+  --disp:"Lilita One","Baloo 2",system-ui,sans-serif;
+  --jh:14px;           /* tinggi gerigi tepi section */
+  --jag:polygon(0 11px,5% 2px,11% 13px,18% 0,25% 12px,33% 3px,40% 14px,48% 1px,55% 12px,63% 3px,70% 14px,78% 0,85% 11px,92% 3px,100% 12px,100% 100%,0 100%);
+}
+
+/* ---------- resep poly: berlaku untuk semua elemen "benda" di situs ---------- */
+.btn,.pill,.chip,.plan,.cmd,.cmd button,.fit li,.fit .ic,.cats button,.themes button,.qk button,.bs,.sopt,.sd-x,
+.card,.phone,.msg,.dots,.av,.ini,.log>ul,.stat,.tw,.lcard,.banner,.demo,.err,.terr,.bd,.seg button,.chips button,
+.ax button,.ax a,.pw button,.prev,.mp,.wa-shell,.wa-b,.wa-tag,.banner .lnk,.tabs b,
+#q,#tdlg,#sewaDlg,dialog,#tdlg input,#tdlg textarea,#toast,.dock,.sn button,.sgrid>div,
+.toolbar input,.toolbar select,input,select,textarea,.tag,.more .btn{
+  --k:var(--bark);
+  --bw:3px;
+  --cs:10px;
+  --slab:5px;
+  --base:var(--cream);
+  --hi:rgba(255,255,255,.30);
+  --hi2:rgba(255,255,255,.16);
+  --lo:rgba(130,60,15,.13);
+  --gr:rgba(110,50,12,.07);
+  --ct:calc(var(--cs) + var(--bw)*1.5);
+  --cp:calc(var(--cs)*.7071 + var(--bw));
+  border:var(--bw) solid transparent !important;
+  border-bottom-width:calc(var(--bw) + var(--slab)) !important;
+  border-radius:0 !important;
+  box-shadow:none !important;
+  background-image:
+    linear-gradient(135deg,var(--k) var(--cp),transparent var(--cp)),
+    linear-gradient(225deg,var(--k) var(--cp),transparent var(--cp)),
+    linear-gradient(315deg,var(--k) var(--cp),transparent var(--cp)),
+    linear-gradient(45deg ,var(--k) var(--cp),transparent var(--cp)),
+    linear-gradient(118deg,var(--hi) 0 34%,transparent 34%),
+    linear-gradient(238deg,var(--lo) 0 26%,transparent 26%),
+    linear-gradient(190deg,transparent 0 62%,var(--hi2) 62% 82%,transparent 82%),
+    repeating-linear-gradient(-9deg,var(--gr) 0 1.5px,transparent 1.5px 12px),
+    linear-gradient(var(--base),var(--base)),
+    linear-gradient(var(--k),var(--k)) !important;
+  background-position:left top,right top,right bottom,left bottom,0 0,0 0,0 0,0 0,0 0,0 0 !important;
+  background-size:var(--ct) var(--ct),var(--ct) var(--ct),var(--ct) var(--ct),var(--ct) var(--ct),auto,auto,auto,auto,auto,auto !important;
+  background-repeat:no-repeat !important;
+  background-origin:border-box,border-box,border-box,border-box,padding-box,padding-box,padding-box,padding-box,padding-box,border-box !important;
+  background-clip:border-box,border-box,border-box,border-box,padding-box,padding-box,padding-box,padding-box,padding-box,border-box !important;
+  clip-path:polygon(var(--cs) 0,calc(100% - var(--cs)) 0,100% var(--cs),100% calc(100% - var(--cs)),calc(100% - var(--cs)) 100%,var(--cs) 100%,0 calc(100% - var(--cs)),0 var(--cs));
+}
+/* ukuran sudut sesuai bobot elemen */
+.btn,.cmd button,.more .btn{--cs:9px}
+.pill,.bs,.cats button,.themes button,.qk button,.sn button,.tag,.wa-tag,.bd,.tabs b,.banner .lnk,.pw button,.chips button,.ax button,.ax a,.seg button{--cs:6px;--bw:2px;--slab:3px}
+.fit .ic,.av,.ini{--cs:7px;--bw:2px;--slab:2px}
+.msg,.dots,.wa-b{--cs:7px;--bw:2px;--slab:3px}
+.cmd,.fit li,.chip,.sopt,.stat,.log>ul,.banner,.demo,.err,.terr,.prev,.sgrid>div,.toolbar input,.toolbar select,input,select,textarea,#q{--cs:12px}
+.card,.plan,.tw,.mp{--cs:20px}
+.phone,.lcard,.wa-shell,#tdlg,#sewaDlg,dialog{--cs:26px;--bw:4px;--slab:7px}
+.dock{--cs:18px;--bw:3px;--slab:4px}
+#toast{--cs:10px}
+
+/* warna-warna tubuh */
+.btn{--base:var(--sky);--hi:rgba(255,255,255,.26);--lo:rgba(0,20,90,.22);--gr:rgba(0,0,60,.08);color:#fff;text-shadow:0 2px 0 rgba(20,10,60,.55)}
+.btn:hover{--base:#3b80f5}
+.btn.ghost,.btn.alt{--base:var(--cream);color:var(--bark);text-shadow:none}
+.btn.ghost:hover,.btn.alt:hover{--base:#fff8ea;background-color:transparent}
+.btn.kun{--base:#ffc65a;color:var(--bark);text-shadow:none}
+.btn.kun:hover{--base:#ffd27c}
+.btn.danger{--base:#d8452f}
+.btn.danger:hover{--base:#ea5a43}
+.pill{--base:var(--bark);--hi:rgba(255,255,255,.12);--lo:rgba(0,0,0,.25);--gr:rgba(0,0,0,.1);--k:var(--bark-d);color:var(--wood-l)}
+.chip,.cmd,.fit li,.sopt,.stat,.sgrid>div,.log>ul,.banner,.card,.tw,.plan,#tdlg,#sewaDlg,dialog,.lcard{--base:var(--cream)}
+.cats button,.themes button,.qk button,.sn button,.seg button,.chips button{--base:var(--cream);color:var(--bark)}
+.cats button:hover,.themes button:hover,.qk button:hover,.chips button:hover{--base:#ffe2ac}
+.cats button[aria-pressed=true],.themes button[aria-pressed=true],.sn button[aria-pressed=true],.seg button[aria-pressed=true]{--base:var(--wood);--hi:rgba(255,255,255,.34);color:var(--bark)}
+input,select,textarea,#q,#tdlg input,#tdlg textarea{--base:#fffaf0;--hi:transparent;--hi2:transparent;--lo:transparent;--gr:transparent;color:var(--bark);--slab:2px}
+textarea{--cs:10px}
+
+/* fokus terlihat: garis tepi berubah biru (outline biasa terpotong oleh clip-path) */
+.btn:focus-visible,.pill:focus-visible,.cats button:focus-visible,.themes button:focus-visible,.qk button:focus-visible,
+.sn button:focus-visible,.cmd button:focus-visible,.seg button:focus-visible,.chips button:focus-visible,.ax button:focus-visible,.ax a:focus-visible,
+.pw button:focus-visible,.sopt:focus-visible,input:focus,select:focus,textarea:focus,#q:focus{
+  outline:none;--k:var(--sky);
+}
+.btn:active,.cmd button:active,.cats button:active,.themes button:active,.sopt:active{transform:translateY(3px)}
+
+/* ---------- permukaan lebar: latar lowpoly ---------- */
+.bg-cream{background:#fff1d9 url(poly-cream.svg) center top/900px auto repeat}
+.bg-sand {background:#f6d7a3 url(poly-sand.svg) center top/900px auto repeat}
+.bg-wood {background:#e8a45c url(poly-wood.svg) center top/1100px auto repeat}
+.bg-walnut{background:#4a2512 url(poly-walnut.svg) center top/900px auto repeat}
+
+/* scrollbar bernuansa kayu */
+*{scrollbar-color:#c9783a #f6d7a3}
+::selection{background:var(--sky);color:#fff}
+
+@media (prefers-reduced-motion:reduce){.btn:active{transform:none}}

@@ -25,3 +25,13 @@ Pilihan paket & harga diambil dari `data.js`, jadi ikut berubah saat `sync.js` d
 - **Mode demo** (default): `API_URL` di `admin-config.js` kosong. Login `admin` / `admin123`, data tersimpan di browser saja.
 - **Sambung ke Google Sheets**: ikuti langkah di komentar atas `Code.gs`, lalu tempel URL Web App (`.../exec`) ke `API_URL`. Password disimpan di Script Properties Google, bukan di file website.
 - **Pantau Chat (Live)**: lewat URL Apps Script yang sama, **tanpa port / Cloudflare**. Bot (v3.9.7+, `MONITOR_MODE: 'relay'`) menyetor chat ke Apps Script, web membaca dari sana. Setelah ganti `Code.gs`, wajib **Deploy → New version**.
+
+## Tema tampilan (lowpoly kayu, mengikuti logo)
+Seluruh situs dan halaman admin memakai gaya lowpoly kayu dari logo Cizzy Bot: sudut terpotong, garis tepi cokelat tebal, permukaan kayu berfaset, dan tepi section bergerigi.
+
+- `poly.css` — pengaturan warna + resep gaya bersama (dipakai `index.html` dan `admin.html`). Warna ada di bagian atas (`--wood`, `--bark`, `--sky`, dst).
+- `style.css` / `admin.css` — gaya halaman; bagian paling bawah tiap file adalah lapisan tema lowpoly.
+- `logo.png`, `logo-sm.png`, `favicon.png`, `mascot.png` — logo dan maskot robot.
+- `poly-cream.svg`, `poly-sand.svg`, `poly-wood.svg`, `poly-walnut.svg` — pola latar lowpoly.
+
+Cara menyetel tampilan: ubah `--cs` (besar potongan sudut), `--bw` (tebal garis tepi), `--slab` (tebal "papan" bawah) pada elemen yang diinginkan, atau `--jh` untuk tinggi gerigi antar-section.

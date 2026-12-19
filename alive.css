@@ -1,0 +1,113 @@
+/* =====================================================================
+   CIZZY BOT — lapisan "hidup": bayangan timbul, animasi logo, mesh lowpoly bergerak
+   Dimuat setelah style.css. Semua animasi memakai properti translate/rotate/scale
+   (terpisah dari transform) supaya tidak bentrok dengan reveal & parallax di app.js.
+   ===================================================================== */
+:root{
+  --sh:drop-shadow(0 4px 0 rgba(42,18,8,.34)) drop-shadow(0 11px 9px rgba(42,18,8,.22));
+}
+.dark,footer{--sh:drop-shadow(0 4px 0 rgba(0,0,0,.45)) drop-shadow(0 11px 9px rgba(0,0,0,.34))}
+
+/* ---------- 1. BAYANGAN TIMBUL ----------
+   Elemen situs dipotong sudutnya (clip-path), jadi box-shadow terpotong.
+   Solusinya: bayangan dipasang pada wadah (drop-shadow mengikuti bentuk potongan). */
+.cta,.pair:not(.cta .pair),.tact,.cats:not(.tools .cats),.themes,.sn,.qk,.cmds,.plans,.fit,.sgrid,.pw,.sopts,.log,.tools,.sw,.top .bar{filter:var(--sh)}
+.sw{display:inline-flex}.more .sw{display:flex}
+.top .bar{filter:drop-shadow(0 3px 0 rgba(42,18,8,.3))}
+.top.solid .bar{filter:drop-shadow(0 3px 0 rgba(0,0,0,.4))}
+.dock-w{display:none}
+.hc .card{filter:none}
+
+/* teks timbul */
+h2{text-shadow:0 3px 0 rgba(42,18,8,.22)}
+.dark h2,.band h2{text-shadow:0 3px 0 rgba(0,0,0,.45)}
+.sgrid b,.plan .p,.from b{text-shadow:0 3px 0 rgba(42,18,8,.2)}
+.st h3{text-shadow:0 2px 0 rgba(0,0,0,.4)}
+
+/* ---------- 2. TOMBOL & KARTU: naik saat disentuh, tenggelam saat ditekan ---------- */
+.btn{position:relative;transition:transform .18s cubic-bezier(.3,1.6,.5,1),background .15s}
+.btn:hover{transform:translateY(-4px) scale(1.04)}
+.btn:active{transform:translateY(3px) scale(.96)}
+.btn::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.5) 50%,transparent 62%);translate:-130% 0}
+.btn:hover::after{translate:130% 0;transition:translate .6s ease}
+.pair .btn:first-child::after,.cta>.btn:first-child::after{animation:shine 4.5s ease-in-out 1.5s infinite}
+@keyframes shine{0%,70%{translate:-130% 0}100%{translate:130% 0}}
+.cats button,.themes button,.qk button,.sn button,.cmd button,.rate button{transition:transform .18s cubic-bezier(.3,1.6,.5,1),background .15s}
+.cats button:hover,.themes button:hover,.qk button:hover,.sn button:hover,.cmd button:hover{transform:translateY(-3px) scale(1.06)}
+.cats button:active,.themes button:active,.qk button:active,.cmd button:active{transform:translateY(2px) scale(.95)}
+
+[data-r]{transition:opacity .5s var(--ez),transform .5s var(--ez),translate .22s var(--ez),rotate .22s var(--ez)}
+[data-r].in{transition-delay:0s}
+.cmd,.fit li,.plan,.sgrid>div,.sopt,.chip,.phone,.hc.add{transition:translate .22s var(--ez),rotate .22s var(--ez)}
+.cmd:hover,.fit li:hover,.sgrid>div:hover,.sopt:hover{translate:0 -5px;rotate:-.5deg}
+.plan:hover{translate:0 -8px;rotate:.4deg}
+.fit li:hover .ic{animation:wob .5s ease}
+@keyframes wob{25%{rotate:-14deg;scale:1.15}60%{rotate:10deg;scale:1.1}100%{rotate:0deg;scale:1}}
+
+/* ---------- 3. HIDUP: gerak idle ---------- */
+.chip{animation:bob 4.6s ease-in-out infinite}.chip.c2{animation-duration:5.4s;animation-delay:-2s}
+@keyframes bob{50%{translate:0 -9px;rotate:1deg}}
+.pw::before{transform-origin:50% 100%;animation:peek 3.4s ease-in-out infinite}
+@keyframes peek{0%,100%{translate:0 0;rotate:-4deg}50%{translate:0 -7px;rotate:5deg}}
+.pill .i{animation:zap 2.4s ease-in-out infinite}
+@keyframes zap{0%,60%,100%{scale:1;rotate:0deg}70%{scale:1.35;rotate:-12deg}80%{scale:1.1;rotate:8deg}}
+.eyebrow::before{animation:spin 6s linear infinite}
+@keyframes spin{to{rotate:360deg}}
+.how li::before{animation:hop 3.2s ease-in-out infinite}.how li:nth-child(2)::before{animation-delay:.25s}.how li:nth-child(3)::before{animation-delay:.5s}
+@keyframes hop{0%,70%,100%{translate:0 0}80%{translate:0 -7px}90%{translate:0 0}95%{translate:0 -2px}}
+.plan .tag{animation:wig 3s ease-in-out infinite;transform-origin:50% 100%}
+@keyframes wig{0%,80%,100%{rotate:0deg}85%{rotate:-6deg}92%{rotate:5deg}}
+.hc.add .pen{display:inline-block;animation:wig 2.6s ease-in-out infinite}
+.dots i{animation-duration:.9s}
+.msg{animation:in .35s ease-out,msgpop .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes msgpop{from{scale:.85}}
+dialog[open]{animation:dlg .38s cubic-bezier(.3,1.5,.5,1)}
+@keyframes dlg{from{opacity:0;scale:.85;translate:0 24px}}
+#toast.on{animation:tst .35s cubic-bezier(.3,1.7,.5,1)}
+@keyframes tst{from{scale:.8}}
+.prog{box-shadow:0 2px 0 var(--bark),0 0 12px var(--sky)}
+
+/* ---------- 4. LOGO HIDUP ---------- */
+.logo-live{position:relative;aspect-ratio:900/732;transform-origin:50% 90%;animation:lgpop 1s cubic-bezier(.3,1.5,.5,1) backwards,lgfloat 5.5s ease-in-out 1s infinite;transition:scale .25s cubic-bezier(.3,1.6,.5,1);cursor:pointer}
+.logo-live:hover{scale:1.05}
+.logo-live:active{scale:.96}
+.logo-live>*{position:absolute;display:block;max-width:none;pointer-events:none}
+.logo-live>.lg-base{inset:0;width:100%;height:100%}
+@keyframes lgpop{from{opacity:0;scale:.5;translate:0 40px;rotate:-6deg}60%{opacity:1}}
+@keyframes lgfloat{50%{translate:0 -9px;rotate:-1deg}}
+.lg-ant{transform-origin:50% 96%;animation:lgant 2.8s ease-in-out infinite}
+.logo-live:hover .lg-ant{animation-duration:.45s}
+@keyframes lgant{0%,100%{rotate:-13deg}50%{rotate:13deg}}
+.lg-ant img{display:block;width:100%;height:100%}
+.lg-ant i{position:absolute;left:47%;top:44%;width:70%;aspect-ratio:1;margin:-35% 0 0 -35%;border-radius:50%;background:radial-gradient(circle,rgba(120,190,255,.95),rgba(47,123,255,0) 68%);animation:glow 1.5s ease-in-out infinite}
+@keyframes glow{0%,100%{scale:.6;opacity:.45}50%{scale:1.25;opacity:1}}
+.lg-sp,.lg-sh{transform-origin:50% 50%}
+.lg-sp{animation:twk 1.8s ease-in-out infinite}.lg-sp.b{animation-delay:-.9s}
+@keyframes twk{0%,100%{scale:.85;rotate:-6deg;opacity:.85}50%{scale:1.25;rotate:8deg;opacity:1}}
+.lg-sh.l{transform-origin:100% 40%;animation:shl 2.4s ease-in-out infinite}
+.lg-sh.r{transform-origin:0 40%;animation:shr 2.4s ease-in-out -1.2s infinite}
+@keyframes shl{0%,100%{translate:0 0;scale:1}50%{translate:-9px 4px;scale:1.07;rotate:-4deg}}
+@keyframes shr{0%,100%{translate:0 0;scale:1}50%{translate:9px 4px;scale:1.07;rotate:4deg}}
+.lg-lid{background:linear-gradient(transparent 44%,#82c8ff 44% 56%,transparent 56%),#111934;border-radius:42% 42% 38% 38%;transform-origin:50% 0;scale:1 0;animation:blink 4.6s infinite}
+@keyframes blink{0%,90%,94%,100%{scale:1 0}92%,96%{scale:1 1}}
+/* logo kecil di header & footer */
+.logo-img{transition:rotate .2s,scale .2s cubic-bezier(.3,1.6,.5,1)}
+.logo:hover .logo-img{animation:wig2 .6s ease;scale:1.08}
+@keyframes wig2{25%{rotate:-7deg}60%{rotate:6deg}100%{rotate:0deg}}
+.foot-logo{animation:lgfloat 6s ease-in-out infinite}
+
+/* ---------- 5. MESH LOWPOLY BERGERAK ---------- */
+main>section,footer{position:relative}
+@supports (overflow:clip){main>section,footer,.hero,#testimoni{overflow:clip}}
+main>section>*:not(.pmesh):not(.fls),footer>*:not(.pmesh):not(.fls){position:relative;z-index:1}
+.pmesh{display:block;position:sticky;top:0;width:100%;pointer-events:none;z-index:0}
+.fls{position:absolute;inset:0;z-index:0;pointer-events:none;filter:var(--sh)}
+.fls i{position:absolute;display:block;opacity:.9;animation:fl var(--t,7s) ease-in-out var(--dl,0s) infinite}
+@keyframes fl{0%,100%{translate:0 0;rotate:0deg}50%{translate:6px -22px;rotate:var(--r,20deg)}}
+@media(max-width:900px){
+  .dock-w{display:block;position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:35;filter:drop-shadow(0 5px 0 rgba(0,0,0,.4)) drop-shadow(0 12px 10px rgba(0,0,0,.35))}
+  .dock-w .dock{position:static;left:auto;right:auto;bottom:auto}
+  .fls i:nth-child(n+6){display:none}
+}
+@media(max-width:560px){.top .bar{filter:none}}
+@media(prefers-reduced-motion:reduce){.logo-live,.lg-ant,.lg-ant i,.lg-sp,.lg-sh,.lg-lid,.chip,.fls i,.foot-logo{animation:none!important}}
