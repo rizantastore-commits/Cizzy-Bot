@@ -1,0 +1,42 @@
+/* Lapisan animasi scroll. Hanya memakai translate/scale/rotate/opacity supaya ringan. */
+.wrap h2[data-r]::after{content:"";display:block;width:72px;height:7px;margin-top:.35rem;background:var(--kunyit,#e8a45c);clip-path:polygon(4% 0,100% 0,96% 100%,0 100%);transform-origin:0 50%;scale:0 1;transition:scale .7s .25s cubic-bezier(.3,1.5,.5,1)}
+.wrap h2[data-r].in::after{scale:1 1}
+
+.fx-left{animation:fxL .7s cubic-bezier(.2,.9,.3,1.2) var(--fd,0s) backwards}
+.fx-right{animation:fxR .7s cubic-bezier(.2,.9,.3,1.2) var(--fd,0s) backwards}
+.fx-pop{animation:fxP .6s cubic-bezier(.3,1.5,.5,1) var(--fd,0s) backwards}
+.fx-drop{animation:fxD .75s cubic-bezier(.3,1.4,.5,1) var(--fd,0s) backwards}
+@keyframes fxL{from{opacity:0;translate:-48px 0;rotate:-2deg}}
+@keyframes fxR{from{opacity:0;translate:48px 0;rotate:2deg}}
+@keyframes fxP{from{opacity:0;scale:.7}}
+@keyframes fxD{from{opacity:0;translate:0 -36px;rotate:-5deg}}
+.fx-wait{opacity:0}
+
+/* pita berjalan, digerakkan oleh scroll */
+.ribbon{overflow:hidden;background:#2a1208;color:#fff1d9;padding:.7rem 0;border-block:4px solid #e8a45c}
+.ribbon div{display:flex;width:max-content;gap:2.2rem;font-family:var(--disp);font-size:1.25rem;white-space:nowrap;will-change:translate}
+.ribbon span::after{content:"";display:inline-block;width:.6em;height:.6em;margin-left:2.2rem;background:#e8a45c;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+
+.fls.plx{filter:none}
+.fls.plx i{opacity:.55}
+
+/* garis progres langkah order (desktop) */
+@media(min-width:901px){
+  .steps{position:relative;padding-left:1.6rem}
+  .steps::before,.steps::after{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:rgba(255,241,217,.18)}
+  .steps::after{background:#e8a45c;transform-origin:50% 0;scale:1 var(--p,0)}
+}
+
+.up{position:fixed;right:16px;bottom:20px;z-index:34;width:52px;height:52px;border:0;padding:5px;border-radius:50%;cursor:pointer;background:conic-gradient(#e8a45c calc(var(--p,0)*1turn),#5a3018 0);opacity:0;translate:0 90px;pointer-events:none;transition:opacity .3s,translate .4s cubic-bezier(.3,1.5,.5,1)}
+.up span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:#2a1208;color:#fff1d9;font-size:1.3rem}
+.up.on{opacity:1;translate:0 0;pointer-events:auto}
+@media(max-width:900px){.up{bottom:calc(84px + env(safe-area-inset-bottom));width:46px;height:46px}}
+
+.shard{position:fixed;z-index:60;width:12px;height:12px;pointer-events:none;background:#e8a45c;clip-path:polygon(50% 0,100% 100%,0 80%)}
+
+/* scroll 3D */
+.sgrid,.fit,.plans,.how,.cmds,.log ul,.pw{perspective:900px}
+.t3{rotate:x var(--rx,0deg);translate:0 0 var(--z,0px)}
+.t3:hover{scale:1.03}
+.phone.t3{box-shadow:0 60px 80px -30px rgba(0,0,0,.6)}
+@media(max-width:900px){.fit,.cmds,.log ul{filter:none}}

@@ -47,8 +47,10 @@ class Mesh {
 const meshes = [...document.querySelectorAll('main>section,footer')].map(s => new Mesh(s))
 const io = new IntersectionObserver(es => es.forEach(e => { meshes.find(m => m.sec === e.target).on = e.isIntersecting }))
 meshes.forEach(m => io.observe(m.sec))
-let last = 0
-const loop = t => { requestAnimationFrame(loop); if (t - last < 33 || document.hidden) return; last = t; meshes.forEach(m => m.on && m.draw(t)) }
+let last = 0, busy = 0
+addEventListener('scroll', () => { busy = performance.now() + 140 }, { passive: true })
+const gap = innerWidth < 900 ? 50 : 33
+const loop = t => { requestAnimationFrame(loop); if (t - last < gap || t < busy || document.hidden) return; last = t; meshes.forEach(m => m.on && m.draw(t)) }
 if (!reduce) requestAnimationFrame(loop)
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => meshes.forEach(m => m.size()), 150) })
 
