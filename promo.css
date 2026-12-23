@@ -8,32 +8,92 @@
 .pv video{display:block;width:100%;height:100%;object-fit:cover;cursor:pointer}
 .pv::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.18) 50%,transparent 60%) 150% 0/250% 100% no-repeat;animation:shine 6s ease-in-out infinite}
 @keyframes shine{40%,100%{background-position:-60% 0}}
-.pv-btn{position:absolute;right:8px;bottom:8px;z-index:1;min-height:34px;padding:0 .7rem;border:2px solid #fff1d9;border-radius:10px;background:#2f7bff;color:#fff;font:800 .76rem Nunito,system-ui,sans-serif;cursor:pointer;box-shadow:0 3px 0 #17408f}
-.pv-btn.float{position:fixed;top:calc(76px + env(safe-area-inset-top,0px));right:12px;bottom:auto;z-index:60}
+/* tombol suara: ikon kecil di bawah video, tidak menutupi apa pun */
+.pv-btn{display:grid;place-items:center;width:40px;height:40px;margin:22px 4px 0 auto;padding:0;border:2px solid #fff1d9;border-radius:50%;background:#4a2512;font-size:1rem;cursor:pointer;box-shadow:0 3px 0 #2a1208;position:relative;z-index:1}
+.st-h{text-align:center;margin-bottom:1rem}
+.hero .st-h h2{font-size:clamp(1.5rem,2.6vw,2.2rem);color:#3b1d0d;margin:0 0 .4rem;text-shadow:none}
+.st-h p{margin:0;font-weight:700}
 
 @media(min-width:901px){
-  .hero .hgrid{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);column-gap:clamp(2.5rem,5vw,4.5rem);row-gap:4rem}
+  main>section.hero:nth-of-type(n){padding-top:calc(64px + 1rem)}
+  .hero .hgrid{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);column-gap:clamp(2.5rem,5vw,4.5rem);row-gap:4.5rem}
   .hero .tv{grid-area:1/1}
   .hero .copy{grid-area:1/2}
-  .hero .stage{grid-area:2/1/auto/-1;justify-self:center;width:min(390px,100%)}
-  .hero .copy>.hero-logo{width:min(290px,80%);margin:0 0 1rem}
-  .hero .copy h1{font-size:clamp(1.9rem,3vw,2.6rem)}
+  .hero .copy>.hero-logo{width:180px;margin:0 0 .5rem}
+  .hero .copy h1{font-size:clamp(1.8rem,2.8vw,2.4rem)}
+  /* contoh chat: teks + tema di kiri, HP di kanan */
+  .hero .stage{grid-area:2/1/auto/-1;width:100%;display:grid;grid-template-columns:minmax(0,1fr) 360px;grid-template-rows:1fr auto auto 1fr;column-gap:4rem;align-items:center}
+  .stage>.pw{grid-area:1/2/-1/3;position:relative}
+  .stage>.st-h{grid-area:2/1;text-align:left}
+  .stage>.themes{grid-area:3/1;justify-content:flex-start;max-width:480px}
+  .stage>.hint{display:none}
+  .hero .stage .chat{height:420px}
 }
 @media(max-width:900px){
   .hero .hgrid{display:flex;flex-direction:column;align-items:center;gap:0}
   .hero .copy{display:contents}
   .hero .copy>*{order:3;align-self:stretch}
   .hero .copy>.pill{align-self:flex-start}
-  .hero .copy>.hero-logo{order:1;align-self:center;width:min(260px,70%);margin:0 auto 1rem}
-  .hero .tv{order:2;max-width:560px;margin-bottom:2.4rem}
+  .hero .copy>.hero-logo{order:1;align-self:center;width:min(230px,64%);margin:0 auto 1rem}
+  .hero .tv{order:2;max-width:560px;margin-bottom:1rem}
   .hero .stage{order:4;align-self:stretch;margin-top:2.5rem}
+  .hero .stage .chat{height:380px}
   .pv{border-width:4px;border-radius:14px}
+  .pv-btn{width:36px;height:36px;margin-top:18px}
 }
 @media(prefers-reduced-motion:reduce){.tv3d{transform:none}}
-/* tombol suara di pojok atas supaya tidak menutupi teks video */
-.pv-btn:not(.float){top:8px;bottom:auto}
-@media(max-width:560px){.pv-btn:not(.float){top:6px;right:6px;min-height:30px;padding:0 .5rem;font-size:.68rem}}
+
+/* baris di bawah video */
+.tvbar{display:flex;align-items:center;gap:.6rem;margin-top:30px;position:relative;z-index:1}
+.feat{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;margin:0;padding:0;flex:1}
+.feat li{display:flex;align-items:center;gap:.35rem;padding:.4rem .7rem;border-radius:999px;background:#fff1d9;color:#4a2512;font-weight:800;font-size:.8rem;box-shadow:0 3px 0 #8a4d22;animation:pop .6s .8s both,tvfloat 4s 1.4s ease-in-out infinite}
+.feat li:nth-child(2){animation-delay:1s,2.2s}.feat li:nth-child(3){animation-delay:1.2s,3s}
+.feat svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2}
+.pv-btn{flex:none;margin:0}
+@keyframes pop{from{opacity:0;scale:.5}}
+/* sinar berputar dan percikan di belakang video */
+.tv::before{content:"";position:absolute;z-index:-1;left:-12%;right:-12%;top:50%;aspect-ratio:1;translate:0 -55%;pointer-events:none;background:repeating-conic-gradient(rgba(255,244,214,.55) 0 8deg,transparent 8deg 24deg);mask:radial-gradient(closest-side,#000 40%,transparent);-webkit-mask:radial-gradient(closest-side,#000 40%,transparent);animation:spin 40s linear infinite}
+@keyframes spin{to{rotate:360deg}}
+/* logo dan teks masuk bergantian */
+.hero .copy>.hero-logo{animation:pop .8s cubic-bezier(.2,1.5,.4,1) both}
+.hero .pair>*{animation:bob 2.6s ease-in-out infinite}.hero .pair>*+*{animation-delay:-1.3s}
+@keyframes bob{50%{translate:0 -4px}}
+.stage .st-h,.stage .themes>*{opacity:0}
+.stage.in .st-h,.stage.in .themes>*{animation:rise .6s both;opacity:1}
+.stage.in .themes>:nth-child(2){animation-delay:.08s}.stage.in .themes>:nth-child(3){animation-delay:.16s}.stage.in .themes>:nth-child(4){animation-delay:.24s}.stage.in .themes>:nth-child(5){animation-delay:.32s}.stage.in .themes>:nth-child(6){animation-delay:.4s}
+@keyframes rise{from{opacity:0;translate:0 24px}}
+
 @media(min-width:901px){
-  .hero .copy>.hero-logo{width:220px;margin-bottom:.6rem}
-  main>section.hero:nth-of-type(n){padding-top:calc(64px + 1.5rem)}
+  .hero .hgrid{grid-template-rows:minmax(calc(100vh - 64px - 4rem),auto) auto}
+}
+@media(max-width:900px){
+  .hero .copy>*{text-align:center}
+  .hero .copy>.pill{align-self:center}
+  .hero .copy>.cta{align-items:stretch}
+  .hero .copy>.hero-logo{animation-name:pop}
+  .tvbar{flex-direction:column;margin-top:26px}
+  .feat{justify-content:center;gap:.4rem}
+  .feat li{font-size:.72rem;padding:.3rem .55rem}
+}
+@media(prefers-reduced-motion:reduce){.stage .st-h,.stage .themes>*{opacity:1}}
+.tv::before{left:-22%;right:-22%;background:repeating-conic-gradient(rgba(255,250,232,.85) 0 8deg,transparent 8deg 24deg);mask:radial-gradient(closest-side,#000 55%,transparent);-webkit-mask:radial-gradient(closest-side,#000 55%,transparent)}
+@media(min-width:901px){.hero .hgrid{row-gap:8rem}}
+@media(max-width:560px){.feat{flex-wrap:nowrap;gap:.3rem}.feat li{font-size:.66rem;padding:.3rem .45rem;white-space:nowrap}.feat svg{width:13px;height:13px}}
+
+/* tombol suara bergaya sama dengan label fitur */
+.pv-btn{display:inline-flex;align-items:center;width:auto;height:34px;padding:0 .85rem;border:0;border-radius:999px;background:#4a2512;color:#fff1d9;font:800 .8rem Nunito,system-ui,sans-serif;white-space:nowrap;box-shadow:0 3px 0 #2a1208}
+/* jarak di HP supaya tidak dempet */
+@media(max-width:900px){
+  main>section.hero:nth-of-type(n){padding-top:calc(64px + 1.75rem);padding-bottom:5rem}
+  .hero .copy>.hero-logo{margin:0 auto 1.75rem}
+  .tvbar{gap:1rem;margin-top:30px}
+  .hero .tv{margin-bottom:2.75rem}
+  .hero .copy>.pill{margin:0 0 1.25rem}
+  .hero .copy>h1{margin:0 0 1.25rem;line-height:1.25}
+  .hero .copy>.lead{margin:0 0 1.5rem;line-height:1.75;padding:0 .25rem}
+  .hero .copy>.from{margin:0 0 1.25rem}
+  .hero .copy>.cta{gap:1rem;margin:0}
+  .hero .cta .pair{gap:.8rem}
+  .hero .stage{margin-top:4.5rem}
+  .st-h{margin-bottom:2rem}
 }

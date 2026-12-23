@@ -5,18 +5,19 @@
 const box = document.getElementById('pv'), v = document.getElementById('pvv'), b = document.getElementById('pvb')
 if (!v) return
 const EV = ['pointerup', 'touchend', 'click', 'keydown']
-let waiting = false
+let waiting = false, seen = true
 
 const label = () => {
-  const on = !v.muted && !v.paused
-  b.textContent = on ? '🔊 Matikan suara' : '🔇 Nyalakan suara'
+  const on = !v.muted
+  b.textContent = on ? '🔊 Suara nyala' : '🔇 Suara mati'
+  b.title = on ? 'Matikan suara' : 'Nyalakan suara'; b.setAttribute('aria-label', b.title)
   b.setAttribute('aria-pressed', on)
 }
 const stopWaiting = () => { waiting = false; EV.forEach(e => removeEventListener(e, first, true)) }
 const soundOn = restart => {
   v.muted = false; v.volume = 1
   if (restart) v.currentTime = 0
-  return v.play().then(() => { stopWaiting(); label() })
+  return v.play().then(() => { stopWaiting(); if (!seen) v.pause(); label() })
 }
 const mutedFallback = () => { v.muted = true; v.play().catch(() => {}); label() }
 function first(e) {
@@ -40,18 +41,18 @@ b.addEventListener('click', toggle)
 v.addEventListener('click', () => { if (!waiting) toggle() })
 ;['play', 'pause', 'volumechange'].forEach(e => v.addEventListener(e, label))
 
-/* tombol melayang saat video sudah terlewat. Dipindah ke body karena hero pakai transform/opacity */
+/* video terlewat saat di-scroll: jeda. Kembali terlihat: lanjut lagi */
 new IntersectionObserver(([en]) => {
-  const off = !en.isIntersecting
-  b.classList.toggle('float', off)
-  ;(off ? document.body : box).append(b)
+  seen = en.isIntersecting
+  if (!seen) v.pause()
+  else if (!document.hidden) v.play().catch(() => {})
 }, { threshold: .2 }).observe(box)
 
 /* jeda saat pindah tab */
 let resume = false
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { resume = !v.paused; v.pause() }
-  else if (resume) v.play().catch(() => {})
+  else if (resume && seen) v.play().catch(() => {})
 })
 })()
 
@@ -69,4 +70,11 @@ const rest = () => tilt(Math.max(0, 1 - scrollY / 400) * 4, innerWidth > 900 ? 9
 ;['pointerleave', 'pointerup', 'pointercancel'].forEach(e => tv.addEventListener(e, rest))
 addEventListener('scroll', rest, { passive: true })
 rest()
+})()
+
+/* animasi muncul untuk bagian contoh chat */
+;(() => {
+const st = document.getElementById('stage')
+if (!st) return
+new IntersectionObserver(([e], o) => { if (e.isIntersecting) { st.classList.add('in'); o.disconnect() } }, { threshold: .25 }).observe(st)
 })()
