@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="alive.css">
 <link rel="stylesheet" href="scroll.css">
+<link rel="stylesheet" href="promo.css">
 </head>
 <body>
 <div class="prog" id="prog"></div>
@@ -43,6 +44,12 @@
     <p class="from" id="from" data-r style="--d:.18s"></p>
     <div class="cta" data-r style="--d:.24s"><span class="pair" data-pair></span><a class="btn ghost" href="#alur">Lihat cara kerjanya</a></div>
   </div>
+    <div class="tv" id="tv"><div class="tv3d">
+    <div class="pv" id="pv">
+      <video id="pvv" src="promo.mp4" poster="promo.jpg" autoplay loop playsinline preload="auto" aria-label="Video promo Cizzy Bot"></video>
+      <button type="button" class="pv-btn" id="pvb" aria-pressed="false">🔇 Nyalakan suara</button>
+    </div>
+    </div></div>
   <div class="stage" id="stage">
     <div class="pw">
     <div class="chip c1" data-p=".12"><svg class="i" viewBox="0 0 24 24"><use href="#i-cart"/></svg><span><b>Order masuk</b><small>admin otomatis ditag</small></span></div>
@@ -189,6 +196,7 @@
 <script src="status.js"></script>
 <script src="alive.js" defer></script>
 <script src="scroll.js" defer></script>
+<script src="promo.js" defer></script>
 <script>try{if(localStorage.getItem('cz_tok')){var a=document.querySelector('a.adm');if(a)a.textContent='Buka dashboard admin';var n=document.querySelector('.top nav');if(n){var l=document.createElement('a');l.href='admin.html';l.textContent='Dashboard';n.appendChild(l)}}}catch(e){}</script>
 </body>
 </html>
